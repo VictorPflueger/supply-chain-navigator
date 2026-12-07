@@ -46,7 +46,9 @@ try {
     child.on("close", (status) => resolve({ status, out }));
   });
   const said = r.out.trim();
-  check(r.status === 0 && /GUIDE BEHAVIOUR OK/.test(said), `behaviour: Vici's check-guide-render.mjs passes over http${r.status === 0 ? "" : `: ${said.split("\n").slice(-6).join(" | ")}`}`);
+  const behaves = check(r.status === 0 && /GUIDE BEHAVIOUR OK/.test(said), `behaviour: Vici's check-guide-render.mjs passes over http${r.status === 0 ? "" : `: ${said.split("\n").slice(-6).join(" | ")}`}`);
+  // Its own last line, for the ledger (history/GATES.md, G3).
+  if (behaves) console.log("Vici's check-guide-render.mjs: GUIDE BEHAVIOUR OK");
 
   // The fit check catches a chapter that scrolls.
   {

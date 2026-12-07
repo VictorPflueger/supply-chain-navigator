@@ -1,13 +1,14 @@
-// The presenter's shell: the talk track under the header (steps by click, the arrow keys, 1 to 5,
-// Home, Space and ?step=), the key figures top right, the mode tag, the live-run dialog with its
-// session key, the case menu, the decision clock, and the bar under the story that asks
-// for every interaction in words. It knows nothing about supply chains, so Rebate Hunter and
+// The presenter's shell: the steps on the band (by click, the arrow keys, 1 to 5, Home, Space and
+// ?step=), the key figures top right, the mode tag, Vici's live-run dialog with the key in memory,
+// the case menu, the decision clock, and the decision bar that asks for every interaction in words.
+// Nothing here moves to another step by itself: every step opens on a click or a key. It knows nothing about supply chains, so Rebate Hunter and
 // Timetable Translator can take it with their own steps, figures and cases.
 //
 // The page's markup holds the fixed words; this module wires it. It expects #steps (li[data-step]
-// with a .vc-step__button), tiles marked data-vc-kpi, #start, #restart, #move with #move-text and
-// #move-actions, #announce, #mode-tag, #scenario-button and #scenario-menu, and the #start-dialog
-// with #start-sim and #key-form.
+// with a .vc-step__button), key figures marked data-vc-kpi, #start, #restart, the decision bar #move
+// with #move-text and #move-actions, #announce, #mode-tag, #scenario-button and #scenario-menu, and
+// the live-run dialog #start-dialog with #key-input, #key-show, #key-forget, #live-cap, #live-ack,
+// #live-estimate and #start-live.
 
 import { getKey, setKey, forgetKey, looksLikeKey, checkKey, maskKey } from "./claude.js";
 import { clock } from "./format.js";
@@ -15,8 +16,9 @@ import { clock } from "./format.js";
 const $ = (id) => document.getElementById(id);
 
 /**
- * options: { steps: [{ id, label }], onStep(id, how), onStart(mode), onRestart(), onCase(slug),
- *            onForward(), onSpace() }. Without onForward the right arrow shows the next step.
+ * options: { steps: [{ id, label }], onStep(id, how), onStart(mode, settings), onRestart(), onCase(slug),
+ *            onForward(), onSpace(), estimate() }. Without onForward the right arrow shows the next step.
+ * settings of a live run: { effort, capEur }. estimate() gives the live run's estimated cost in words.
  */
 export function createShell(o) {
   const ids = o.steps.map((s) => s.id);
@@ -37,7 +39,8 @@ export function createShell(o) {
       li.classList.toggle("vc-step--done", k < at);
       li.classList.toggle("vc-step--current", k === at);
       const b = li.querySelector("button");
-      if (k === at) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+      if (k === at) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
       b.disabled = k > ids.indexOf(reached);
     }
     setParam("step", id === ids[0] ? null : id);
@@ -69,11 +72,11 @@ export function createShell(o) {
 
   $("restart")?.addEventListener("click", () => o.onRestart());
 
-  // ---- the request for interaction ------------------------------------------------------------
+  // ---- the decision bar ---------------------------------------------------------------------------
   let shownMove = "";
   /**
-   * Fills the bar under the story: what happens or what to do next, in words, and the
-   * actions for it. tone: "move" or "decide" (the visitor's turn), "working" (the agent's) or "done".
+   * Fills Vici's decision bar: a title, what happens or what to do next in words, and the actions for
+   * it. tone: "move" or "decide" (the visitor's turn), "working" (the agent's) or "done".
    * actions: [{ id, label, icon, kind: "primary" | "secondary" | "ghost" | "danger", attention, onClick }];
    * attention marks the one action the page is waiting for.
    */
@@ -85,13 +88,10 @@ export function createShell(o) {
     const hadFocus = box.contains(document.activeElement);
     box.dataset.tone = tone;
     const p = $("move-text");
-    p.replaceChildren();
-    if (lead) {
-      const b = document.createElement("strong");
-      b.textContent = lead;
-      p.append(b, " ");
-    }
-    p.append(text);
+    const title = document.createElement("strong");
+    title.className = "vc-turn__title";
+    title.textContent = lead || "Your turn";
+    p.replaceChildren(title, " ", text);
     $("move-actions").replaceChildren(...actions.map((a) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -109,12 +109,8 @@ export function createShell(o) {
       b.addEventListener("click", a.onClick);
       return b;
     }));
-    // Restart the bar's entrance, so a new request is seen arriving.
-    box.classList.remove("move--new");
-    void box.offsetWidth;
-    box.classList.add("move--new");
     if (hadFocus) (box.querySelector("[data-attention]") || box.querySelector("button"))?.focus({ preventScroll: true });
-    if (tone !== "working") announce(p.textContent);
+    if (tone !== "working") announce(`${title.textContent}. ${text}`);
   }
 
   // ---- the case menu ------------------------------------------------------------------------------
@@ -158,19 +154,30 @@ export function createShell(o) {
   }
 
   // ---- key figures ------------------------------------------------------------------------------
-  /** Sets the tile marked data-vc-kpi="name": its value, note and tone. */
+  /**
+   * Sets the key figure marked data-vc-kpi="name": its value, note and tone. A decision that moves a
+   * figure passes was, its old value, which stays in view struck through (vc-stat__was), and the new
+   * value takes Vici's highlighter (Vici.figure) once, as the room watches it move.
+   */
   function setKpi(name, { value, was, note, tone } = {}) {
     const tile = document.querySelector(`[data-vc-kpi="${name}"]`);
     if (!tile) return;
     if (value !== undefined) {
-      // A decision that moves a figure keeps its old value in view, struck through (Vici's vc-stat__was).
       const el = tile.querySelector(".kpi-value");
-      if (!was) el.textContent = value;
-      else {
-        const old = document.createElement("s");
-        old.className = "vc-stat__was";
-        old.textContent = was;
-        el.replaceChildren(old, value);
+      const shown = JSON.stringify([value, was || null]);
+      if (tile.dataset.shown !== shown) {
+        tile.dataset.shown = shown;
+        const figure = globalThis.Vici?.figure;
+        if (!was) {
+          if (figure) figure(el, value, { mark: false }); else el.textContent = value;
+          el.querySelector(".vc-stat__was")?.remove();
+        } else {
+          const old = document.createElement("s");
+          old.className = "vc-stat__was";
+          old.textContent = was;
+          el.replaceChildren(old);
+          if (figure) figure(el, value); else el.append(value);
+        }
       }
     }
     if (note !== undefined) tile.querySelector(".kpi-note").textContent = note;
@@ -193,6 +200,7 @@ export function createShell(o) {
   // ---- mode, notices -------------------------------------------------------------------------------
   function setMode(mode) {
     $("mode-tag").dataset.mode = mode;
+    document.body.dataset.mode = mode;
     $("mode-text").textContent = mode === "live" ? "LIVE" : "SIMULATION";
   }
   function announce(text) {
@@ -201,41 +209,65 @@ export function createShell(o) {
     setTimeout(() => { a.textContent = text; }, 30);
   }
 
-  // ---- Run it live: a live run on the visitor's key, or the simulation again -----------------------
+  // ---- Run it live: Vici's live-run dialog, the key held in memory -----------------------------------
   const dialog = $("start-dialog");
   const keyInput = $("key-input");
   const keyError = $("key-error");
-  const forget = $("key-forget");
-  const showKeyState = () => {
+  const show = $("key-show");
+  const ack = $("live-ack");
+  const cap = $("live-cap");
+  const startLive = $("start-live");
+  const effort = () => dialog.querySelector('input[name="live-setting"]:checked')?.value || "medium";
+  const typedOrHeld = () => keyInput.value.trim() || getKey() || "";
+  // While the key is being checked, Start stays off, whatever else the visitor changes.
+  let checking = false;
+  const refresh = () => {
     const key = getKey();
-    forget.hidden = !key;
-    keyInput.placeholder = key ? `${maskKey(key)} is in this tab` : "sk-ant-…";
+    $("key-current").hidden = !key;
+    $("key-masked").textContent = key ? maskKey(key) : "";
+    const est = o.estimate ? o.estimate() : "";
+    $("live-estimate").replaceChildren("Estimate for this scenario: about ", strong(est), " and ", strong("three minutes"),
+      effort() === "high" ? ", more as Thorough thinks longer, never above your cap." : ".");
+    startLive.disabled = checking || !(looksLikeKey(typedOrHeld()) && ack.checked);
   };
+  const strong = (t) => { const b = document.createElement("strong"); b.textContent = t; return b; };
   $("start").addEventListener("click", () => {
     keyError.hidden = true;
     keyInput.value = "";
-    showKeyState();
+    keyInput.type = "password";
+    show.setAttribute("aria-pressed", "false");
+    show.setAttribute("aria-label", "Show key");
+    ack.checked = false;   // unticked every time the dialog opens
+    refresh();
     dialog.showModal();
-    // The visitor asked for a live run, so the key comes first; the simulation stays one click away.
     keyInput.focus();
   });
-  $("start-sim").addEventListener("click", () => { dialog.close(); o.onStart("simulation"); });
-  forget.addEventListener("click", () => { forgetKey(); showKeyState(); keyInput.focus(); });
-  $("key-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const typed = keyInput.value.trim();
-    const key = typed || getKey();
+  for (const el of [keyInput, ack, cap, ...dialog.querySelectorAll('input[name="live-setting"]')]) el.addEventListener("input", refresh);
+  ack.addEventListener("change", refresh);
+  show.addEventListener("click", () => {
+    const on = keyInput.type === "password";
+    keyInput.type = on ? "text" : "password";
+    show.setAttribute("aria-pressed", String(on));
+    show.setAttribute("aria-label", on ? "Hide key" : "Show key");
+  });
+  $("key-forget").addEventListener("click", () => { forgetKey(); keyInput.value = ""; refresh(); keyInput.focus(); });
+  keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !startLive.disabled) { e.preventDefault(); startLive.click(); } });
+  startLive.addEventListener("click", async () => {
+    const key = typedOrHeld();
     const fail = (text) => { keyError.textContent = text; keyError.hidden = false; keyInput.focus(); };
     if (!key) return fail("Paste your Anthropic API key first. It starts with sk-ant-.");
     if (!looksLikeKey(key)) return fail("That doesn't look like an Anthropic API key, which starts with sk-ant-.");
-    const button = $("start-live");
-    button.disabled = true;
+    if (checking) return;
+    checking = true;
+    startLive.disabled = true;
     const checked = await checkKey(key);
-    button.disabled = false;
+    checking = false;
+    refresh();
     if (!checked.ok) return fail(checked.error);
     setKey(key);
+    keyInput.value = "";
     dialog.close();
-    o.onStart("live");
+    o.onStart("live", { effort: effort(), capEur: Number(cap.value) });
   });
 
   return { go, setReached, current: () => current, setCases, setKpi, createClock, setMode, setMove, announce, openCases: openMenu };

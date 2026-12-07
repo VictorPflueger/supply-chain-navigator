@@ -1,25 +1,21 @@
-// Claude from the browser, on the visitor's own key: the key in this tab's session storage only, a
-// free key check, and a streaming Messages client with retries. The key is attached to requests to
-// api.anthropic.com and nowhere else, and the page's security policy allows no other host.
+// Claude from the browser, on the visitor's own key: the key in one variable of this module only, gone
+// when the tab closes or reloads (Vici, Nothing is kept), a free key check, and a streaming Messages
+// client with retries. The key is attached to requests to api.anthropic.com and nowhere else, and the
+// page's security policy allows no other host.
 // Part of the shell: nothing here knows about supply chains.
 
 const API = "https://api.anthropic.com/v1";
-const STORE = "showcase.anthropic.key";
 const KEY_PATTERN = /^sk-ant-[A-Za-z0-9_-]{20,}$/;
 let memoryKey = null;
 
 // ---- the key ---------------------------------------------------------------------------------------
 
-export function getKey() {
-  try { return sessionStorage.getItem(STORE) || memoryKey; } catch { return memoryKey; }
-}
+export const getKey = () => memoryKey;
 export function setKey(raw) {
-  const key = String(raw || "").trim();
-  try { sessionStorage.setItem(STORE, key); memoryKey = null; } catch { memoryKey = key; }
-  return key;
+  memoryKey = String(raw || "").trim() || null;
+  return memoryKey;
 }
 export function forgetKey() {
-  try { sessionStorage.removeItem(STORE); } catch { /* storage blocked */ }
   memoryKey = null;
 }
 export const looksLikeKey = (raw) => KEY_PATTERN.test(String(raw || "").trim());

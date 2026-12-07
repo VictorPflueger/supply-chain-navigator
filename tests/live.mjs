@@ -4,13 +4,17 @@
 //   full     Tangier end to end: two sources before the alert, a draft tried before any decision and
 //            refused, an overloaded API retried, option A rejected and B approved, one draft approved
 //            and one rejected, the summary; the page says it is an AI, follows the agent's steps, sends
-//            nothing, keeps the key in the tab and measures the cost from the API's usage
+//            nothing, keeps the key in memory only and measures the cost from the API's usage
+//   storage  Vici's storedKeyProblems over what a full run left in the browser, and storageProblems over
+//            the page's scripts: only vc-theme and vc-guide: may persist (needs ViciDesign)
 //   badkey   a key the API rejects: the dialog says so, and nothing is sent to the model
 //   stop     Stop, in the bar, while the model answers: the run ends and says so, nothing arrives later
 // Usage: NODE_PATH="$(npm root -g)" node tests/live.mjs [case…]
+import fs from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createFakeClaude } from "./lib/fake-claude.mjs";
-import { launchBrowser, serveStatic, outDir, wanted, loadApp, CORS, MOCK_KEY, NETWORK_NOISE } from "./lib/harness.mjs";
+import { launchBrowser, serveStatic, outDir, wanted, loadApp, viciDir, APP_ROOT, REQUIRE_VICI, CORS, MOCK_KEY, NETWORK_NOISE } from "./lib/harness.mjs";
 
 const { story, cost, format } = await loadApp();
 const DEMO = story.figures(story.scriptedRun(story.DEMO_ID, new Date()));
@@ -20,6 +24,8 @@ const server = await serveStatic();
 const browser = await launchBrowser();
 const results = [];
 const check = (ok, what) => results.push([!!ok, what]);
+let storageOk = false;
+let fullFake = null;
 const NOTICE = "You are interacting with an AI system";
 
 /** A page whose only way out is the stand-in API; every other host is refused and recorded. */
@@ -60,6 +66,7 @@ async function open(fake, { models = "ok" } = {}) {
 async function startLive(page) {
   await page.click("#start");
   await page.fill("#key-input", MOCK_KEY);
+  await page.check("#live-ack");
   await page.click("#start-live");
 }
 const kpi = (page, name) => page.evaluate((n) => { const t = document.querySelector(`[data-vc-kpi="${n}"]`); const v = t.querySelector(".kpi-value"); const was = v.querySelector(".vc-stat__was"); return { value: [...v.childNodes].filter((c) => c !== was).map((c) => c.textContent).join("").replace(/ /g, " ").trim(), was: was?.textContent.trim() || null, note: t.querySelector(".kpi-note").textContent.trim(), tone: t.dataset.tone || "" }; }, name);
@@ -143,13 +150,14 @@ try {
     ];
     const fake = createFakeClaude(script);
     const t = await open(fake);
+    fullFake = fake;
     const { page } = t;
     try {
       await startLive(page);
       await page.waitForFunction(() => document.getElementById("mode-text").textContent === "LIVE", null, { timeout: 10000 });
-      const live = await page.evaluate((n) => ({ note: document.getElementById("agent-note").textContent, stop: !!document.querySelector("#move #stop"), key: sessionStorage.getItem("showcase.anthropic.key"), stored: Object.keys(localStorage).filter((k) => /key/i.test(k)), says: document.body.innerText.includes(n) }), NOTICE);
+      const live = await page.evaluate((n) => ({ note: document.getElementById("agent-note").textContent, stop: !!document.querySelector("#move #stop"), session: Object.keys(sessionStorage).filter((k) => !k.startsWith("vc-guide:")), stored: Object.keys(localStorage).filter((k) => k !== "vc-theme"), field: document.getElementById("key-input").value, says: document.body.innerText.includes(n) }), NOTICE);
       check(live.note.includes(NOTICE) && live.says && live.stop, `live: the mode reads Live, the agent's panel says "${NOTICE}", and Stop sits in the bar`);
-      check(live.key === MOCK_KEY && !live.stored.length, "live: the key sits in the tab's session storage only");
+      check(!live.session.length && !live.stored.length && live.field === "", `live: the key stays in memory: nothing in session or local storage, the field emptied${live.session.length || live.stored.length ? ` (${[...live.session, ...live.stored].join(", ")})` : ""}`);
       const early = await kpi(page, "Value at risk");
       check(early.value === "Step 3", `live: Value at risk waits for the engine ("${early.value}", ${early.note})`);
       await page.waitForSelector('.option[data-option="V1"] [data-action="reject"]', { timeout: 30000 });
@@ -158,9 +166,9 @@ try {
       const v = await kpi(page, "Value at risk");
       check(atOptions.step === "propose" && v.value === DEMO.var, `live: the page follows the agent to Propose, and Value at risk is the engine's ${v.value}`);
       const asks = await page.evaluate(() => ({ text: document.getElementById("move-text").textContent.trim(), rec: document.querySelector("#move #approve-rec")?.textContent.trim() || null }));
-      check(/^Your decision\. /.test(asks.text) && asks.rec === `Approve option ${DEMO.rec}`, `live: the bar asks for the decision too ("${asks.text}"; ${asks.rec})`);
+      check(/^Your decision \S/.test(asks.text) && asks.rec === `Approve option ${DEMO.rec}`, `live: the bar asks for the decision too ("${asks.text}"; ${asks.rec})`);
       await page.click('#steps [data-step="check"] button');
-      const checkStep = await page.evaluate(() => ({ title: document.getElementById("story-title").textContent, card: document.getElementById("story-card").innerText }));
+      const checkStep = await page.evaluate(() => ({ title: document.getElementById("claim").textContent, card: document.getElementById("story-card").innerText }));
       check(/Fire halts our tier-1 harness supplier/.test(checkStep.title) && /2 sources found|Two sources found/i.test(checkStep.card) && /confirmed by two sources/i.test(checkStep.card), `live: Check shows both sources and the alert ("${checkStep.title}")`);
       await page.click('#steps [data-step="propose"] button');
       await page.click('.option[data-option="V1"] [data-action="reject"]');
@@ -169,9 +177,9 @@ try {
       await page.waitForSelector('.draft [data-action="approve"]', { timeout: 20000 });
       await page.waitForFunction(() => document.querySelectorAll('.draft [data-action="approve"]').length === 2, null, { timeout: 10000 });
       const approval = await page.evaluate(() => ({ text: document.getElementById("move-text").textContent.trim(), all: document.querySelector("#move #approve-all")?.textContent.trim() || null }));
-      check(/^Your approval\. Two drafts wait for you\./.test(approval.text) && approval.all === "Approve all", `live: the bar asks for the approval ("${approval.text}"; ${approval.all})`);
+      check(/^Your approval Two drafts wait for you\./.test(approval.text) && approval.all === "Approve all", `live: the bar asks for the approval ("${approval.text}"; ${approval.all})`);
       const decided = await kpi(page, "Value at risk");
-      const clock = await kpi(page, "Detection → decision");
+      const clock = await kpi(page, "Detection to decision");
       check(decided.value === DEMO["rec-left"] && decided.was === DEMO.var && clock.tone === "decided", `live: the approval moves Value at risk from ${decided.was} to ${decided.value} and stops the clock at ${clock.value}`);
       const drafts = await page.$$eval(".draft", (els) => els.map((e) => e.querySelector(".draft-to").textContent));
       check(drafts.length === 2, `live: only the two drafts after the approval reach the page (${drafts.join("; ")})`);
@@ -203,12 +211,13 @@ try {
     const t = await open(fake, { models: "reject" });
     await startLive(t.page);
     await t.page.waitForSelector("#key-error:not([hidden])", { timeout: 10000 });
-    const s = await t.page.evaluate(() => ({ open: document.getElementById("start-dialog").open, error: document.getElementById("key-error").textContent, mode: document.getElementById("mode-text").textContent, key: sessionStorage.getItem("showcase.anthropic.key") }));
-    check(s.open && s.error.length > 10 && s.mode === "SIMULATION" && t.calls.messages === 0 && !s.key, `badkey: a rejected key keeps the dialog open ("${s.error}"), stores nothing and sends nothing to the model`);
+    const s = await t.page.evaluate(() => ({ open: document.getElementById("start-dialog").open, error: document.getElementById("key-error").textContent, mode: document.getElementById("mode-text").textContent, stored: Object.keys(sessionStorage).length + Object.keys(localStorage).filter((k) => k !== "vc-theme").length }));
+    check(s.open && s.error.length > 10 && s.mode === "SIMULATION" && t.calls.messages === 0 && !s.stored, `badkey: a rejected key keeps the dialog open ("${s.error}"), stores nothing and sends nothing to the model`);
     await t.context.close();
   }
 
   if (wanted("stop")) {
+    const balanced = fullFake ? fullFake.requests[0]?.req.output_config?.effort : "medium";
     const fake = createFakeClaude([
       { delayMs: 2500, usage: usage(), stop: "tool_use", blocks: [
         { type: "text", text: "Signal received: a report of a fire in Tanger Automotive City." },
@@ -216,9 +225,19 @@ try {
       ] }
     ]);
     const t = await open(fake);
-    await startLive(t.page);
+    // The dialog's settings reach the request: Thorough asks for high effort. The full case above ran on
+    // the default, Balanced, which must ask for medium.
+    await t.page.click("#start");
+    await t.page.fill("#key-input", MOCK_KEY);
+    await t.page.check('input[name="live-setting"][value="high"]');
+    await t.page.fill("#live-cap", "0.5");
+    const capShown = await t.page.$eval("#live-cap-out", (o) => o.textContent);
+    await t.page.check("#live-ack");
+    await t.page.click("#start-live");
     await t.page.waitForFunction(() => document.getElementById("mode-text").textContent === "LIVE", null, { timeout: 10000 });
     await t.page.waitForTimeout(600);
+    const effort = fake.requests[0]?.req.output_config?.effort;
+    check(effort === "high" && balanced === "medium" && capShown === "€0.50", `stop: the dialog's settings reach the run (Thorough asks for ${effort}, Balanced for ${balanced}; the cap reads ${capShown})`);
     await t.page.click("#stop");
     await t.page.waitForTimeout(3500);
     const s = await t.page.evaluate(() => ({ words: document.getElementById("agent-words").innerText, stop: !document.getElementById("stop") }));
@@ -227,6 +246,37 @@ try {
     const reopened = await t.page.evaluate(() => document.getElementById("start-dialog").open);
     check(reopened, "stop: Run it live opens the dialog again afterwards");
     await t.context.close();
+  }
+
+  if (wanted("storage")) {
+    const dir = viciDir();
+    if (!dir) check(!REQUIRE_VICI, `storage: ${REQUIRE_VICI ? "no" : "(skipped) no"} ViciDesign checkout for storedKeyProblems`);
+    else {
+      const { storedKeyProblems, storageProblems } = await import(pathToFileURL(path.join(dir, "scripts", "lib", "storage.mjs")).href);
+      // Every script of the page: the app's modules and the inline scripts of index.html.
+      const sources = { "index.html": await fs.readFile(path.join(APP_ROOT, "index.html"), "utf8") };
+      for (const f of await fs.readdir(path.join(APP_ROOT, "js"))) if (/\.m?js$/.test(f)) sources[`js/${f}`] = await fs.readFile(path.join(APP_ROOT, "js", f), "utf8");
+      const code = storageProblems(sources);
+      const codeControl = storageProblems({ "js/planted.js": "sessionStorage.setItem('navigator.key', k);" });
+      check(!code.length && codeControl.length === 1, `storage: no script of the page touches browser storage (${Object.keys(sources).length} files${code.length ? `; ${code.join("; ")}` : ""}); a planted sessionStorage call is caught`);
+      // A full live run, then what it left in the browser, read in the same context.
+      const fake = createFakeClaude([
+        { usage: usage(), stop: "end_turn", blocks: [{ type: "text", text: "Signal received." }] }
+      ]);
+      const t = await open(fake);
+      await t.page.click('[data-vc-guide-open="guide"]');
+      await t.page.keyboard.press("Escape");
+      await t.page.click("[data-vc-theme-toggle]");
+      await startLive(t.page);
+      await t.page.waitForFunction(() => !document.getElementById("stop"), null, { timeout: 15000 }).catch(() => {});
+      await t.page.waitForTimeout(500);
+      const stores = await t.page.evaluate(async () => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage), databases: (await (indexedDB.databases?.() || [])).map((d) => d.name), caches: await caches.keys(), cookie: document.cookie }));
+      const left = storedKeyProblems(stores, { prefix: "navigator" });
+      const control = storedKeyProblems({ ...stores, session: [...stores.session, "navigator.anthropic.key"] }, { prefix: "navigator" });
+      check(!left.length && control.length === 1, `storage: after a live run the browser holds only ${[...stores.local, ...stores.session].join(", ") || "nothing"}${left.length ? `; ${left.join("; ")}` : ""}; a key planted in session storage is caught`);
+      await t.context.close();
+      if (!results.some(([ok, what]) => !ok && what.startsWith("storage:"))) storageOk = true;
+    }
   }
 } finally {
   await browser.close();
@@ -237,4 +287,4 @@ let failed = 0;
 for (const [ok, what] of results) { console.log(`${ok ? "PASS" : "FAIL"}  ${what}`); if (!ok) failed += 1; }
 console.log(`(screenshots in ${OUT})`);
 if (failed) { console.log(`\n${failed} of ${results.length} checks failed.`); process.exit(1); }
-console.log(`\nAll ${results.length} checks passed.\nLIVE OK`);
+console.log(`\nAll ${results.length} checks passed.\nLIVE OK${storageOk ? "\nSTORAGE OK" : ""}`);

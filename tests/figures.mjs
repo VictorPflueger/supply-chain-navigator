@@ -45,7 +45,9 @@ function figureProblems(page) {
 }
 
 /** Euro amounts typed into the page outside the elements the app writes. */
-const typedEuros = (page) => (page.replace(/<(\w+)\b[^>]*\bdata-fig="[^"]+"[^>]*>[^<]*<\/\1>/g, "").replace(/<!--[\s\S]*?-->/g, "").match(/€(?:\s|&nbsp;)?\d[\d.,]*[kMB]?/g) || []);
+// Left out: a figure the app writes (data-fig), the value an input shows (<output>, the live run's cap) and the
+// replay's own cost, which is nothing ("this replay: €0").
+const typedEuros = (page) => (page.replace(/<(\w+)\b[^>]*\bdata-fig="[^"]+"[^>]*>[^<]*<\/\1>/g, "").replace(/<output\b[^>]*>[^<]*<\/output>/g, "").replace(/this replay: €0(?![\d.,])/g, "").replace(/<!--[\s\S]*?-->/g, "").match(/€(?:\s|&nbsp;)?\d[\d.,]*[kMB]?/g) || []);
 
 function pageChecks() {
   const results = [];
@@ -53,7 +55,7 @@ function pageChecks() {
 
   // The rules catch what they are for.
   check(figureProblems(html.replace(/(data-fig="var"[^>]*>)€19\.1M/, "$1€19.2M")).out.length > 0, "control: a figure in the page that differs from the engine's is caught");
-  check(typedEuros(html.replace("</main>", "<p>Costs €45k.</p></main>")).length === 1, "control: a euro amount typed into the page is caught");
+  check(typedEuros(html.replace("</main>", "<p>Costs €45k.</p></main>")).length === typedEuros(html).length + 1, "control: a euro amount typed into the page is caught");
 
   const { n, out } = figureProblems(html);
   check(n >= 20 && !out.length, `page: the ${n} figures written in index.html equal the app's${out.length ? `; ${out.join("; ")}` : ""}`);
@@ -74,8 +76,8 @@ function pageChecks() {
   // The key figures as written equal what the app shows before anything happens.
   const shown = {};
   view.renderKpis({ ...demo, drafts: new Map(), decision: null }, (name, v) => { shown[name] = v; });
-  shown["Session cost"] = { value: `≈ ${format.eurCents(demo.estimateEur)}`, note: "estimated for a live run" };
-  const tiles = Object.fromEntries([...html.matchAll(/data-vc-kpi="([^"]+)"[\s\S]*?class="[^"]*kpi-value[^"]*"[^>]*>([\s\S]*?)<\/p>\s*<p class="[^"]*kpi-note[^"]*">([\s\S]*?)<\/p>/g)]
+  shown["Session cost"] = { value: `≈ ${format.eurCents(demo.estimateEur)}`, note: "for a live run; this replay: €0" };
+  const tiles = Object.fromEntries([...html.matchAll(/data-vc-kpi="([^"]+)"[\s\S]*?class="[^"]*kpi-value[^"]*"[^>]*>((?:[^<]|<(?!\/span>\s*<span class="[^"]*kpi-note)[^>]*>)*?)<\/span>\s*<span class="[^"]*kpi-note[^"]*">([\s\S]*?)<\/span>\s*<\/div>/g)]
     .map((m) => [m[1], { value: norm(m[2].replace(/<[^>]+>/g, "")), note: norm(m[3].replace(/<[^>]+>/g, "")) }]));
   check(Object.keys(tiles).join("|") === KPI_NAMES.join("|"), `key figures: the page has ${Object.keys(tiles).join(", ")}`);
   for (const name of ["Value at risk", "First line stop in", "Session cost"]) {

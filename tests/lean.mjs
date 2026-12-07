@@ -52,8 +52,10 @@ const net = js.filter((f) => NET.test(read(`js/${f}`)));
 check(net.join() === "claude.js", `network: only js/claude.js makes requests${net.length ? ` (found in ${net.join(", ")})` : ""}`);
 const hosts = [...js.map((f) => `js/${f}`), "index.html", ...readdirSync(path.join(APP_ROOT, "data")).map((f) => `data/${f}`)]
   .flatMap((f) => hostsIn(read(f)).map((h) => `${f}: ${h}`));
-const outsideLinks = hosts.filter((h) => !/^index\.html: (www\.linkedin\.com|victorpflueger\.github\.io)$/.test(h));
-check(!outsideLinks.length, `network: no module or page names a host to call but api.anthropic.com${outsideLinks.length ? `; found ${[...new Set(outsideLinks)].slice(0, 6).join(", ")}` : " (the byline's links aside)"}`);
+// Links a person follows, not hosts the page calls: the byline's two, and the live-run dialog's link to where
+// keys come from, which Vici's live-run dialog asks for.
+const outsideLinks = hosts.filter((h) => !/^index\.html: (www\.linkedin\.com|victorpflueger\.github\.io|platform\.claude\.com)$/.test(h));
+check(!outsideLinks.length, `network: no module or page names a host to call but api.anthropic.com${outsideLinks.length ? `; found ${[...new Set(outsideLinks)].slice(0, 6).join(", ")}` : " (the byline's links and where keys come from aside)"}`);
 const p = policyProblems(read("index.html"));
 check(!p.length, `policy: the page connects to api.anthropic.com only and loads everything from itself${p.length ? `; ${p.join("; ")}` : ""}`);
 

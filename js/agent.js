@@ -7,7 +7,8 @@
 //   max_tokens → retry once with more room if a tool call was cut off, otherwise continue
 //   end_turn   → the run ends
 // Everything on screen goes out through emit(), the same events the scripted run produces. A run
-// stops at 40 model calls or €3, whichever comes first.
+// stops at 40 model calls or the budget cap the visitor set in the live-run dialog (€0.50 to €3),
+// whichever comes first.
 
 import { getModel } from "./world.js";
 import { streamMessage, withRetry, ApiError, getKey } from "./claude.js";
@@ -25,11 +26,12 @@ export function createLiveAgent(hooks) {
   let current = null;
   const emitAs = (r) => (type, payload) => { if (!r.ended || type === "run_end" || type === "state_change") hooks.emit(type, payload); };
 
-  async function run({ scenario }) {
+  async function run({ scenario, effort = MODEL.effort, capEur = AGENT.budgetEur }) {
     const model = getModel();
     const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const r = {
-      model, modelDef: MODEL, today,
+      model, modelDef: { ...MODEL, effort: ["low", "medium", "high"].includes(effort) ? effort : MODEL.effort }, today,
+      budgetEur: Math.min(AGENT.budgetEur, Math.max(0.5, Number(capEur) || AGENT.budgetEur)),
       ended: false, cancelled: false,
       ac: new AbortController(),
       waiters: new Set(), poke: null,
@@ -82,9 +84,9 @@ export function createLiveAgent(hooks) {
         bus.emit("cost_update", snap);
         sentUpTo = messages.length;
 
-        if (snap.eur > AGENT.budgetEur) {
+        if (snap.eur > r.budgetEur) {
           messages.push({ role: "assistant", content: message.content });
-          return finish(r, "aborted", `Cost cap reached: this run has used ${eurCents(snap.eur)}, above the ${eurCents(AGENT.budgetEur)} safety limit per run.`);
+          return finish(r, "aborted", `Cost cap reached: this run has used ${eurCents(snap.eur)}, above your cap of ${eurCents(r.budgetEur)} for this run.`);
         }
 
         const stop = message.stop_reason;

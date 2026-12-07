@@ -29,7 +29,7 @@ export const CORS = { "access-control-allow-origin": "*", "access-control-expose
 /** The windows the layout is tested in: a 1080p projector, a 1366 laptop, a 1280 × 720 share. */
 export const VIEWPORTS = [[1920, 1080], [1366, 768], [1280, 720]];
 export const STEP_IDS = ["spot", "check", "calculate", "propose", "prepare"];
-export const KPI_NAMES = ["Value at risk", "First line stop in", "Detection → decision", "Session cost"];
+export const KPI_NAMES = ["Value at risk", "First line stop in", "Detection to decision", "Session cost"];
 
 /** Collects PASS and FAIL lines; end() prints them, then the token when every check passed. */
 export function checks() {

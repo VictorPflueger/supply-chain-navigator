@@ -16,7 +16,8 @@ const SUITES = [
   { id: "guide", what: "Vici's guide behaviour check over http, and every chapter fits 1280 × 720 and 1366 × 768", file: "tests/guide.mjs", browser: true, vici: true },
   { id: "live", what: "a live run on a session key against a stand-in API: approvals, nothing sent, cost measured", file: "tests/live.mjs", browser: true },
   { id: "contrast", what: "every visible text in the five steps and the guide meets WCAG 2.2 AA, light and dark", file: "tests/contrast.mjs", browser: true },
-  { id: "hexagon", what: "nothing round in the app's files or the rendered page, light and dark", file: "tests/hexagon.mjs", browser: true }
+  { id: "exhibit", what: "Vici 2.0's exhibit screen on every step, the page's globe icon, and 30 s without input change nothing at any of 11 points", file: "tests/exhibit.mjs", browser: true, vici: true },
+  { id: "hexagon", what: "Vici 2.0's square rule: nothing round, rounded or hexagonal in the app's files or the rendered page, light and dark", file: "tests/hexagon.mjs", browser: true, vici: true }
 ];
 
 const args = process.argv.slice(2);
