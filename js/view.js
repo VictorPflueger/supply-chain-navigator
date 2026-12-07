@@ -94,6 +94,8 @@ export function renderStory(run, step, handlers) {
   $("story-no").textContent = `Exhibit ${at + 1}.2`;
   $("story-title").textContent = `Step ${at + 1}, ${STEPS[at].label}: ${STEPS[at].hint}`;
   $("story-lead").textContent = STEPS[at].lead;
+  // Once the options are on screen they, the claim and the bar say it all; the space goes to Do nothing.
+  $("story-lead").hidden = step === "propose" && !!run.options;
   $("relation").hidden = at !== 0;
   $("story-source").textContent = run.mode === "live"
     ? "Source: Claude, live on your key, with its web sources as it found them; every euro and day comes from Nordwerk's impact engine."

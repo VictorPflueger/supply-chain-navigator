@@ -18,7 +18,7 @@ export const STEPS = [
     next: "The agent looks for a second source before it raises an alert.", doing: "looking for a second, independent source" },
   { id: "calculate", label: "Calculate", hint: "the impact", lead: "A deterministic engine, not the AI, works out when each plant runs short and what a stopped line costs. The agent tests its first estimate against the evidence.",
     next: "An engine works out which plant stops when, and what it costs.", doing: "calculating the impact with the engine" },
-  { id: "propose", label: "Propose", hint: "your decision", lead: "The engine prices three responses next to doing nothing. The agent recommends one; you decide.",
+  { id: "propose", label: "Propose", hint: "your decision", lead: "Three priced responses next to doing nothing. You decide.",
     next: "The agent prices three responses and recommends one.", doing: "pricing three responses" },
   { id: "prepare", label: "Prepare", hint: "the drafts", lead: "The agent drafts the emails and bookings for the option you approved. Each waits for your approval, and nothing is sent.",
     next: "The agent drafts the emails and bookings for the option you approved.", doing: "drafting the requests" }
