@@ -166,7 +166,9 @@ function card(run, step, hd) {
       if (!last) return [];
       const figs = [];
       if (first && first !== last) figs.push(fig("First estimate", eurCompact(first.value_at_risk_eur), first.label ? shortLabel(first.label) : "before the check"));
-      figs.push(fig(first && first !== last ? "After the check" : "At risk", eurCompact(last.value_at_risk_eur), shortLabel(last.label) || "over 30 days", "affected"));
+      // While the engine still works, the only estimate on screen is its first, and says so.
+      const label = first && first !== last ? "After the check" : run.working === "calculate" ? "First estimate" : "At risk";
+      figs.push(fig(label, eurCompact(last.value_at_risk_eur), shortLabel(last.label) || "over 30 days", "affected"));
       if (!(first && first !== last)) figs.push(fig("First line stop", last.first_stop_day === null ? "None" : days(last.first_stop_day), last.first_stop_plant_name || "within 60 days"));
       const chart = outputChart(last);
       return [h("div", { class: "impact" }, figs, chart)];
