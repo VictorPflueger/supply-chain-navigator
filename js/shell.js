@@ -39,8 +39,8 @@ export function createShell(o) {
       li.classList.toggle("vc-step--done", k < at);
       li.classList.toggle("vc-step--current", k === at);
       const b = li.querySelector("button");
-      if (k === at) { li.setAttribute("aria-current", "step"); b.setAttribute("aria-current", "step"); }
-      else { li.removeAttribute("aria-current"); b.removeAttribute("aria-current"); }
+      if (k === at) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
       b.disabled = k > ids.indexOf(reached);
     }
     setParam("step", id === ids[0] ? null : id);
@@ -219,14 +219,16 @@ export function createShell(o) {
   const startLive = $("start-live");
   const effort = () => dialog.querySelector('input[name="live-setting"]:checked')?.value || "medium";
   const typedOrHeld = () => keyInput.value.trim() || getKey() || "";
+  // While the key is being checked, Start stays off, whatever else the visitor changes.
+  let checking = false;
   const refresh = () => {
     const key = getKey();
     $("key-current").hidden = !key;
     $("key-masked").textContent = key ? maskKey(key) : "";
     const est = o.estimate ? o.estimate() : "";
-    $("live-estimate").replaceChildren("Estimate with these settings: about ", strong(est), " and ", strong("three minutes"),
+    $("live-estimate").replaceChildren("Estimate for this scenario: about ", strong(est), " and ", strong("three minutes"),
       effort() === "high" ? ", more as Thorough thinks longer, never above your cap." : ".");
-    startLive.disabled = !(looksLikeKey(typedOrHeld()) && ack.checked);
+    startLive.disabled = checking || !(looksLikeKey(typedOrHeld()) && ack.checked);
   };
   const strong = (t) => { const b = document.createElement("strong"); b.textContent = t; return b; };
   $("start").addEventListener("click", () => {
@@ -255,9 +257,12 @@ export function createShell(o) {
     const fail = (text) => { keyError.textContent = text; keyError.hidden = false; keyInput.focus(); };
     if (!key) return fail("Paste your Anthropic API key first. It starts with sk-ant-.");
     if (!looksLikeKey(key)) return fail("That doesn't look like an Anthropic API key, which starts with sk-ant-.");
+    if (checking) return;
+    checking = true;
     startLive.disabled = true;
     const checked = await checkKey(key);
-    startLive.disabled = false;
+    checking = false;
+    refresh();
     if (!checked.ok) return fail(checked.error);
     setKey(key);
     keyInput.value = "";

@@ -43,6 +43,8 @@ function start() {
   let places = null;
   let step = ORDER[0];
   let clockStarted = false;
+  // A live run's estimate, from the scenario's replay; the live run object has none of its own.
+  let scriptedEstimate = 0;
   // The step being played, its timer, whether the guide holds it, and step 1 about to start once the
   // guide is closed.
   const player = { step: null, timer: null, paused: false, held: false, queued: null, qtimer: null, heldQueue: null };
@@ -60,7 +62,7 @@ function start() {
     onForward: forward,
     onSpace: space,
     onStart: (mode, settings) => (mode === "live" ? startLive(settings) : load(run.scenario.slug, null)),
-    estimate: () => eurCents(run.estimateEur),
+    estimate: () => eurCents(scriptedEstimate),
     onRestart: () => load(run.scenario.slug, null),
     onCase: (slug) => load(slug, null)
   });
@@ -110,6 +112,7 @@ function start() {
     shell.setReached(ORDER[ORDER.length - 1]);
     shell.setCases(scenarioList().map((s) => ({ slug: s.slug, title: s.title, short: s.short, hint: s.category })), scenario.slug);
     $("map-title").textContent = scenario.short;
+    scriptedEstimate = run.estimateEur;
     shell.setKpi("Session cost", { value: `≈ ${eurCents(run.estimateEur)}`, note: "for a live run; this replay: €0", tone: "" });
     clock.reset();
     clockStarted = false;
@@ -264,6 +267,10 @@ function start() {
     if (player.queued) {
       const soon = STEPS[ORDER.indexOf(player.queued)];
       return { tone: "working", lead: "The agent starts", text: soon.next, actions: [] };
+    }
+    if (player.step && player.paused) {
+      const now = STEPS[ORDER.indexOf(player.step)];
+      return { tone: "move", lead: "Held while the guide is open", text: `Step ${ORDER.indexOf(now.id) + 1}, ${now.label}, goes on when you close the guide.`, actions: [] };
     }
     if (player.step) {
       const now = STEPS[ORDER.indexOf(player.step)];

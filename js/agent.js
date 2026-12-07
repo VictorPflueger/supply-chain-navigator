@@ -30,7 +30,7 @@ export function createLiveAgent(hooks) {
     const model = getModel();
     const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const r = {
-      model, modelDef: { ...MODEL, effort: effort === "high" ? "high" : "medium" }, today,
+      model, modelDef: { ...MODEL, effort: ["low", "medium", "high"].includes(effort) ? effort : MODEL.effort }, today,
       budgetEur: Math.min(AGENT.budgetEur, Math.max(0.5, Number(capEur) || AGENT.budgetEur)),
       ended: false, cancelled: false,
       ac: new AbortController(),

@@ -57,8 +57,8 @@ export function claim(run, step) {
     case "calculate":
       if (!last) return ["What would it cost? The engine ", "calculates", " it"];
       return last.first_stop_day === null
-        ? ["No line stops, and ", eurCompact(last.value_at_risk_eur), " is at risk over 30 days"]
-        : [`${last.first_stop_plant_name} stops on day ${last.first_stop_day}: `, eurCompact(last.value_at_risk_eur), " at risk over 30 days"];
+        ? ["No line stops, and ", eurCompact(last.value_at_risk_eur), ` is at risk over ${last.horizon_days ?? 30} days`]
+        : [`${last.first_stop_plant_name} stops on day ${last.first_stop_day}: `, eurCompact(last.value_at_risk_eur), ` at risk over ${last.horizon_days ?? 30} days`];
     case "propose":
       if (run.decision?.id === "baseline") return ["You accepted the risk: ", last ? eurCompact(last.value_at_risk_eur) : "all of it", " stays at risk"];
       if (opt) return [`You approved option ${opt.letter}: `, eurCompact(opt.residual_var_eur), " is left at risk"];
