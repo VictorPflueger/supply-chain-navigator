@@ -55,7 +55,7 @@ const w = writingProblems(html);
 check(!w.length, `index.html keeps Vici's writing rules${w.length ? `: ${w.join("; ")}` : ""}`);
 const a = aiNoticeProblems(html);
 check(canRunLive(html) && !a.length, `the page can start a live run and says "${AI_NOTICE.en}"${a.length ? `: ${a.join("; ")}` : ""}`);
-check(/<html lang="en-GB">/.test(html), 'the page is marked lang="en-GB"');
+check(/<html\b[^>]*\blang="en-GB"/.test(html), 'the page is marked lang="en-GB"');
 
 // ---- every sentence the steps write, for all six scenarios and every decision ------------------------
 const { story, view } = await loadApp();

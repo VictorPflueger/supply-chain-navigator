@@ -307,7 +307,7 @@ try {
     const tangier = story.findScenario("tangier");
     const first = await page.evaluate(() => ({ name: document.getElementById("scenario-name").textContent, map: document.getElementById("map-title").textContent, hidden: document.getElementById("scenario-menu").hidden, text: document.body.innerText }));
     const others = story.scenarioList().slice(1);
-    check(first.name === tangier.short && first.map === tangier.short && (await at(page)).title === `An unconfirmed report puts ${DEMO.var} at risk`, `the Tangier fire carries the demo ("${first.name}")`);
+    check(first.name === tangier.short && first.map === tangier.short && (await at(page)).title === `${tangier.short}: a report, still unconfirmed; are we exposed?`, `the Tangier fire carries the demo ("${first.name}")`);
     check(first.hidden && others.every((o) => !first.text.includes(o.short)), "the other five scenarios are not on the first screen");
     await page.click("#scenario-button");
     const items = await page.$$eval("#scenario-menu .vc-menu__item", (els) => els.map((b) => `${b.getAttribute("aria-checked") === "true" ? "*" : ""}${b.firstChild.textContent}`));
@@ -318,7 +318,7 @@ try {
     const k = await kpis(page);
     const r = figsOf(rhine.id);
     const s = await at(page);
-    check(/scenario=rhine/.test(s.query) && s.step === "spot" && s.title === `An unconfirmed report puts ${r.var} at risk` && k["Value at risk"].value === r.var && k["First line stop in"].value === norm(r["stop-days"]), `choosing the Rhine writes ?scenario=rhine and its figures (${k["Value at risk"].value}, ${k["First line stop in"].value})`);
+    check(/scenario=rhine/.test(s.query) && s.step === "spot" && s.title === `${rhine.short}: a report, still unconfirmed; are we exposed?` && k["Value at risk"].value === r.var && k["First line stop in"].value === norm(r["stop-days"]), `choosing the Rhine writes ?scenario=rhine and its figures (${k["Value at risk"].value}, ${k["First line stop in"].value})`);
     await page.click("#scenario-button");
     await page.click(`#scenario-menu .vc-menu__item:has-text("${tangier.title}")`);
     await page.waitForTimeout(150);

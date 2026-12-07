@@ -45,9 +45,9 @@ export function claim(run, step) {
   const opt = approved(run);
   const drafts = [...run.drafts.values()];
   const rec = run.options?.options.find((o) => o.recommended);
-  const atStake = run.stake ? eurCompact(run.stake.value_at_risk_eur) : null;
   switch (step) {
-    case "spot": return atStake ? ["An unconfirmed report puts ", atStake, " at risk"] : ["An unconfirmed report reaches ", "the agent", ""];
+    // At Spot nothing is confirmed or priced yet: the claim says so, and the figures wait in the key figures.
+    case "spot": return [`${run.scenario.short}: a report, still `, "unconfirmed", "; are we exposed?"];
     case "check": {
       const alert = all(run, "alert", "check")[0] || all(run, "alert")[0];
       if (!alert) return ["Is the report true? The agent looks for ", "a second source", ""];
@@ -55,7 +55,8 @@ export function claim(run, step) {
       return [`${plain(alert.title)}: confirmed by `, `${words(Math.max(2, (alert.sources || []).length))} sources`, ""];
     }
     case "calculate":
-      if (!last) return ["What would it cost? The engine ", "calculates", " it"];
+      // While the engine works, its first estimate is not the answer: the claim waits for the step's end.
+      if (!last || run.working === "calculate") return ["What would it cost? The engine ", "calculates", " it"];
       return last.first_stop_day === null
         ? ["No line stops, and ", eurCompact(last.value_at_risk_eur), ` is at risk over ${last.horizon_days ?? 30} days`]
         : [`${last.first_stop_plant_name} stops on day ${last.first_stop_day}: `, eurCompact(last.value_at_risk_eur), ` at risk over ${last.horizon_days ?? 30} days`];
