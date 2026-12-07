@@ -38,7 +38,7 @@ const check = (ok, what) => standards.push([!!ok, what]);
 
 // ---- the checks can fail ----------------------------------------------------------------------------
 control(guideProblems(html.replace(/<dialog\b[^>]*vc-guide[\s\S]*?<\/dialog>/, "")).length > 0, "control: guideProblems catches a page without the guide");
-control(guideProblems(html.replace("<div class=\"kpis\"", "<p class=\"vc-stat\" data-vc-kpi=\"Pallets per hour\">48</p><div class=\"kpis\"")).some((p) => /Pallets per hour/.test(p)), "control: guideProblems catches a key figure the How it works chapter never explains");
+control(guideProblems(html.replace("<div class=\"vc-figures kpis\"", "<p class=\"vc-stat\" data-vc-kpi=\"Pallets per hour\">48</p><div class=\"vc-figures kpis\"")).some((p) => /Pallets per hour/.test(p)), "control: guideProblems catches a key figure the How it works chapter never explains");
 control(bylineProblems(html.replace(/href="https:\/\/victorpflueger\.github\.io\/VIP\/index\.html"/, 'href="#"')).length > 0, "control: bylineProblems catches a byline without the website link");
 control(writingProblems(page(["Leipzig stops — soon."])).length > 0 && writingProblems(page(["A seamless decision."])).length > 0, "control: writingProblems catches an em dash and a stock word");
 control(aiNoticeProblems(html.split(AI_NOTICE.en).join("An assistant")).length > 0 && !aiNoticeProblems('<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><p>Replay</p>').length, "control: aiNoticeProblems catches a live page that never says it is an AI, and leaves a page that cannot run live alone");
@@ -46,7 +46,7 @@ control(aiNoticeProblems(html.split(AI_NOTICE.en).join("An assistant")).length >
 // ---- the page ---------------------------------------------------------------------------------------
 const g = guideProblems(html);
 check(!g.length, `the guide follows Vici's standard, a row in How it works for each key figure included${g.length ? `: ${g.join("; ")}` : ""}`);
-check(/<h2 class="vc-dialog__title" id="guide-title">How the showcase works<\/h2>/.test(html), "the guide is titled How the showcase works");
+check(/<h2 class="vc-dialog__title" id="guide-title">How the prototype works<\/h2>/.test(html), "the guide is titled How the prototype works");
 const kpis = [...html.matchAll(/\bdata-vc-kpi="([^"]+)"/g)].map((m) => m[1]);
 check(kpis.join("|") === KPI_NAMES.join("|"), `the header marks its four key figures (${kpis.join(", ")})`);
 const b = bylineProblems(html);

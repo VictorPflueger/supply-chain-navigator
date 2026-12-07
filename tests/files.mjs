@@ -1,6 +1,6 @@
 // The files: everything the page, the modules, the tests and the workflow name is there, the shell
 // is portable, and vici/ is Vici unchanged. Node.js only.
-//   shell      the shell modules (js/shell.js, claude.js, cost.js, format.js, theme.js) import only each
+//   shell      the shell modules (js/shell.js, claude.js, cost.js, format.js) import only each
 //              other and read none of Navigator's data, so Rebate Hunter and Timetable Translator can
 //              take them as they are (prints SHELL PORTABLE)
 //   page       every local file index.html loads exists
@@ -10,8 +10,12 @@
 //   vici       vici/ holds exactly the files vici/README.md lists, each byte for byte as in ViciDesign at
 //              the commit the README names, a commit on ViciDesign's main branch that CI checks out too
 //              (with a ViciDesign checkout at ../ViciDesign or VICI_DIR; without one it says so and
-//              passes, unless --require-vici is given)
-// Usage: node tests/files.mjs [shell] [--require-vici]
+//              passes, unless --require-vici is given); prints VICI PINNED and the commit
+//   suites     every suite of Navigator 2.1.1 is still in the runner, so none was dropped to get green
+//              (prints SUITES KEPT)
+//   docs       README, DESIGN.md and DEMO_SCRIPT.md name version 3.0.0, the page's key figures as the
+//              page names them and no part of Vici 1.x (prints DOCS 3.0.0 OK)
+// Usage: node tests/files.mjs [shell|vici|suites|docs] [--require-vici]
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -22,7 +26,7 @@ const exists = (f) => existsSync(path.join(APP_ROOT, f));
 const modules = readdirSync(path.join(APP_ROOT, "js")).filter((f) => f.endsWith(".js"));
 
 // ---- the shell -------------------------------------------------------------------------------------
-const SHELL = ["shell.js", "claude.js", "cost.js", "format.js", "theme.js"];
+const SHELL = ["shell.js", "claude.js", "cost.js", "format.js"];
 const CASE_DATA = /\b(WORLD|SCENARIOS|SIM_RUNS|REFERENCE_CASES|OFFLINE_BASEMAP)\b|Nordwerk|Leipzig|Tangier|supplier/;
 const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 /** Problems with one shell module: an import from outside the shell, or Navigator's data or words in its code. */
@@ -89,7 +93,15 @@ function fileChecks() {
   const named = [...workflow.matchAll(/\bnode\s+(tests\/[\w./-]+\.mjs)/g)].map((m) => m[1]);
   check(named.length >= 1 && named.every(exists), `workflow: the scripts it runs exist (${named.join(", ")})`);
 
-  // vici/
+  return results;
+}
+
+
+// ---- vici/ -----------------------------------------------------------------------------------------
+function viciChecks() {
+  const results = [];
+  const check = (ok, what) => results.push([!!ok, what]);
+  const workflow = read(".github/workflows/tests.yml");
   const readme = read("vici/README.md");
   const commit = (readme.match(/commit \*\*`([0-9a-f]{7,40})`\*\*/) || [])[1];
   const listed = [...readme.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]);
@@ -114,9 +126,50 @@ function fileChecks() {
   }
   return results;
 }
+const pinned = () => ((read("vici/README.md").match(/commit \*\*`([0-9a-f]{7,40})`\*\*/) || [])[1] || "").slice(0, 7);
 
-const groups = [[shellChecks(), "SHELL PORTABLE"]];
-if (!ONLY.includes("shell")) groups.push([fileChecks(), "FILES OK"]);
+// ---- the suites and the docs ---------------------------------------------------------------------------
+// The suites of Navigator 2.1.1, the last release on Vici 1.x: each stays in the runner.
+const SUITES_2_1_1 = ["figures", "files", "lean", "vici", "showcase", "guide", "live", "contrast", "hexagon"];
+function suiteChecks() {
+  const results = [];
+  const check = (ok, what) => results.push([!!ok, what]);
+  const ids = (src) => [...src.matchAll(/\bid:\s*"([\w-]+)"/g)].map((m) => m[1]);
+  check(ids('{ id: "files" }, { id: "lean" }').length === 2 && !["figures"].every((x) => ids('{ id: "files" }').includes(x)), "control: the runner's suite ids are read, and a missing one is found");
+  const runner = read("tests/run-all.mjs");
+  const have = ids(runner);
+  const gone = SUITES_2_1_1.filter((x) => !have.includes(x));
+  check(!gone.length, `suites: the ${SUITES_2_1_1.length} suites of 2.1.1 are all still run (${have.join(", ")})${gone.length ? `; missing: ${gone.join(", ")}` : ""}`);
+  const skipped = readdirSync(path.join(APP_ROOT, "tests")).filter((f) => f.endsWith(".mjs")).filter((f) => /\b(?:test|it|describe)\.skip\b|\bSKIP_[A-Z]+\s*=\s*true/.test(read(`tests/${f}`)));
+  check(!skipped.length, `suites: no suite marks a case skipped${skipped.length ? `; ${skipped.join(", ")}` : ""}`);
+  return results;
+}
+const VERSION = "3.0.0";
+const LEGACY = /vc-cell|globe-hex|vc-tile|--vc-feature-|Inter\b|Bricolage|JetBrains|hexagon|Detection → decision|theme\.js|sessionStorage/;
+function docChecks() {
+  const results = [];
+  const check = (ok, what) => results.push([!!ok, what]);
+  check(LEGACY.test("a vc-cell--lilac") && LEGACY.test("Detection → decision") && !LEGACY.test("a globe on the band"), "control: a 1.x name in a doc is found, plain words are not");
+  const readme = read("README.md");
+  check(new RegExp(`\\b${VERSION.replace(/\./g, "\\.")}\\b`).test(readme.split("\n## ").find((x) => /^Versions|^Version/.test(x)) || ""), `docs: README's Versions section names ${VERSION}`);
+  for (const f of ["README.md", "DESIGN.md", "DEMO_SCRIPT.md"]) {
+    const src = read(f);
+    const hit = src.match(LEGACY);
+    check(!hit, `docs: ${f} names no part of Vici 1.x or of Navigator before ${VERSION}${hit ? `; found "${hit[0]}"` : ""}`);
+    const names = ["Value at risk", "First line stop in", "Detection to decision", "Session cost"].filter((n) => !src.includes(n));
+    check(!names.length, `docs: ${f} names the four key figures as the page does${names.length ? `; missing: ${names.join(", ")}` : ""}`);
+  }
+  check(/Vici 2\.0/.test(read("DESIGN.md")) && read("DESIGN.md").includes(pinned()), `docs: DESIGN.md names Vici 2.0 at the pinned commit ${pinned()}`);
+  return results;
+}
+
+const all = !ONLY.length;
+const groups = [];
+if (all || ONLY.includes("shell")) groups.push([shellChecks(), "SHELL PORTABLE"]);
+if (all) groups.push([fileChecks(), "FILES OK"]);
+if (all || ONLY.includes("vici")) groups.push([viciChecks(), `VICI PINNED ${pinned()}`]);
+if (all || ONLY.includes("suites")) groups.push([suiteChecks(), "SUITES KEPT"]);
+if (all || ONLY.includes("docs")) groups.push([docChecks(), `DOCS ${VERSION} OK`]);
 let failed = 0;
 const tokens = [];
 for (const [results, token] of groups) {

@@ -57,7 +57,7 @@
     <!-- The claim: what this step shows, its figure under the highlighter; the key figures beside it. -->
     <section class="vc-screen__head" aria-label="This step">
       <div class="head-text">
-        <h1 class="vc-claim" id="claim">An unconfirmed report puts <mark>€19.1M</mark> at risk</h1>
+        <h1 class="vc-claim" id="claim">An unconfirmed report puts <mark data-fig="var">€19.1M</mark> at risk</h1>
         <p>An AI agent turns a disruption report into a costed decision, on a fictional carmaker's synthetic data.</p>
       </div>
       <div class="vc-figures kpis" role="group" aria-label="Key figures">
@@ -156,11 +156,11 @@
           <label class="vc-label" for="live-cap">Budget cap for this run</label>
           <div class="vc-slider-field">
             <input class="vc-slider" id="live-cap" type="range" min="0.5" max="3" step="0.25" value="1">
-            <output for="live-cap" id="live-cap-out">€1.00</output>
+            <output for="live-cap" id="live-cap-out" data-vc-currency="EUR">€1.00</output>
           </div>
         </div>
         <label class="vc-checkbox vc-live__ack"><input type="checkbox" id="live-ack"> I understand the agent searches the public web and reads Nordwerk's fictional records only; I will enter nothing confidential.</label>
-        <p class="vc-live__estimate" id="live-estimate" aria-live="polite">Estimate with these settings: about <strong>€0.20</strong> and <strong>three minutes</strong>.</p>
+        <p class="vc-live__estimate" id="live-estimate" aria-live="polite">Estimate with these settings: about <strong data-fig="estimate">€0.20</strong> and <strong>three minutes</strong>.</p>
       </div>
       <footer class="vc-dialog__footer vc-live__footer">
         <span class="vc-tag vc-tag--feature"><span class="vc-icon vc-icon--sparkle" aria-hidden="true"></span>You are interacting with an AI system</span>
@@ -193,7 +193,7 @@
         </section>
         <section class="vc-guide__chapter" data-vc-chapter="how" data-vc-nav="How it works">
           <h3>Five steps, four figures, one decision</h3>
-          <p class="vc-guide__lead">The agent spots the report, checks it, lets an engine calculate the impact, proposes three costed options and prepares drafts. The four figures at the top right say what that is worth.</p>
+          <p class="vc-guide__lead">The agent spots the report, checks it, lets an engine price the impact, proposes three options and drafts. The figures top right say what that is worth.</p>
           <div class="vc-table-wrap"><table class="vc-table vc-table--compact guide-figures">
             <caption>The four key figures</caption>
             <thead><tr><th scope="col">Figure</th><th scope="col">What it measures</th><th scope="col" class="vc-num">Value</th></tr></thead>
@@ -201,7 +201,7 @@
               <tr><th scope="row">Value at risk</th><td>What stopped lines cost over 30 days if nothing is done, then what is left once you approve an option</td><td class="vc-num" data-fig="var">€19.1M</td></tr>
               <tr><th scope="row">First line stop in</th><td>Days until a plant can no longer build at full rate</td><td class="vc-num" data-fig="stop-days">9 days</td></tr>
               <tr><th scope="row">Detection to decision</th><td>Time from the report on screen to your approval, measured on this page</td><td class="vc-num"><span data-fig="decision-min">4 min</span> on the talk track</td></tr>
-              <tr><th scope="row">Session cost</th><td>What a live run of the agent would cost in model fees, estimated here and measured in a live run; this replay: €0</td><td class="vc-num">≈&nbsp;<span data-fig="estimate">€0.20</span></td></tr>
+              <tr><th scope="row">Session cost</th><td>Model fees of a live run, estimated here and measured live; this replay: €0</td><td class="vc-num">≈&nbsp;<span data-fig="estimate">€0.20</span></td></tr>
             </tbody>
           </table></div>
         </section>
@@ -220,12 +220,12 @@
         </section>
         <section class="vc-guide__chapter" data-vc-chapter="present" data-vc-nav="How to present">
           <h3>Show it in five minutes</h3>
-          <p class="vc-guide__lead">Five steps, a minute each. The bar at the foot of the screen names the one thing to press.</p>
+          <p class="vc-guide__lead">Five steps, a minute each; the bar at the foot says what to press.</p>
           <ol class="vc-guide__path">
-            <li><strong>Spot: press Start; the agent reads the report. Point at the four figures.</strong> <span class="vc-guide__say">“<span data-fig="var">€19.1M</span> at risk, and Leipzig stops in <span data-fig="stop-day">9</span> days unless we act.”</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Spot: press Start; point at the four figures.</strong> <span class="vc-guide__say">“<span data-fig="var">€19.1M</span> at risk, and Leipzig stops in <span data-fig="stop-day">9</span> days unless we act.”</span> <span class="vc-guide__time">1 min</span></li>
             <li><strong>Check: press Run step 2.</strong> <span class="vc-guide__say">“One report is not enough: the agent finds a second source.”</span> <span class="vc-guide__time">1 min</span></li>
             <li><strong>Calculate: press Run step 3.</strong> <span class="vc-guide__say">“An engine, not the AI, prices five weeks at <span data-fig="var">€19.1M</span>, not <span data-fig="hyp-var">€935k</span>.”</span> <span class="vc-guide__time">1 min</span></li>
-            <li><strong>Propose: press Run step 4, then Approve option <span data-fig="rec">B</span>; point at Value at risk.</strong> <span class="vc-guide__say">“<span data-fig="rec-cost">€984k</span> cuts the risk to <span data-fig="rec-left">€1.9M</span>; a person decides in about <span data-fig="decision-min">4 min</span>.”</span> <span class="vc-guide__time">1 min</span></li>
+            <li><strong>Propose: press Run step 4, then Approve option <span data-fig="rec">B</span>.</strong> <span class="vc-guide__say">“<span data-fig="rec-cost">€984k</span> cuts the risk to <span data-fig="rec-left">€1.9M</span>; a person decides in about <span data-fig="decision-min">4 min</span>.”</span> <span class="vc-guide__time">1 min</span></li>
             <li><strong>Prepare: press Run step 5, then Approve all.</strong> <span class="vc-guide__say">“<span data-fig="drafts">Four emails and one booking</span> wait for approval. Live, this costs about <span data-fig="estimate">€0.20</span>.”</span> <span class="vc-guide__time">1 min</span></li>
           </ol>
         </section>

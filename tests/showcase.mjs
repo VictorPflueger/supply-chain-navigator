@@ -1,26 +1,26 @@
 // The showcase in Chromium, as a presenter drives it:
-//   steps         the five steps Spot, Check, Calculate, Propose and Prepare under the header, moved by
-//                 click, the bar's button, the arrow keys, 1 to 5, Home and ?step=; the talk track's five minutes
-//   run           the prototype runs: step 1 plays by itself once the guide closes, Run plays a step out
-//                 over time, Space pauses and continues, the guide holds it, an approval runs Prepare by
-//                 itself, and a click or a link shows a step at once
-//   move          at every point where the page waits, the bar under the story says in words what
-//                 to do, sits in view uncovered and holds the page's one primary action, which draws the
-//                 eye with Vici's vc-attention
+//   steps         the five steps Spot, Check, Calculate, Propose and Prepare in the band, moved by click,
+//                 the bar's button, the arrow keys, 1 to 5, Home and ?step=; the claim names each step's
+//                 figure; the talk track's five minutes
+//   run           step 1 runs once the guide closes, and not before; Run plays a step out over time and
+//                 stops at its end; Space or the bar shows a running step whole; the guide holds it; an
+//                 approval opens nothing by itself; a click or a link shows a step at once
+//   move          at every point where the page waits, the decision bar says in words what to do, sits in
+//                 view uncovered and holds the page's one primary action, which draws the eye with Vici's
+//                 vc-attention
 //   scenarios     the Tangier fire carries the demo; the other five wait behind one menu, and every
 //                 figure follows the scenario chosen, in the address too (?scenario=)
-//   first-screen  no lab control on the first screen; while step 1 plays, the talk track starts with the
-//                 steps and Run it live stands after them, the AI notice beside it; it asks for a live run
-//                 on the visitor's key or the simulation again, and the replay connects nowhere
+//   first-screen  no lab control on the first screen; Run it live stands after the steps in the foot, the
+//                 AI notice beside it; its dialog asks for the visitor's key, a setting, a cap and an
+//                 acknowledgement before it starts, and the replay connects nowhere
 //   kpis          four key figures top right, marked data-vc-kpi, with values before anything happens;
 //                 the clock waits for the guide; the decision moves the figures and stops the clock, which
 //                 says so
 //   layout        at 1920 × 1080, 1366 × 768 and 1280 × 720 in both themes every step fits the window,
-//                 the bar stays in view and clickable, every option and Do nothing show in full above it
-//                 at the decision, every map label reads clear of the others and of the marks, and the
-//                 story shows names, not record ids; the header keeps one line and every key figure reads
-//                 in full, and the decision shows every option, in all six scenarios; a 375 px phone
-//                 scrolls only down
+//                 the bar stays in view and clickable, every option and Do nothing show in full at the
+//                 decision, every map label reads clear of the others and of the marks, and the story
+//                 shows names, not record ids; the band keeps one line and every key figure reads in full,
+//                 in all six scenarios; a 375 px phone scrolls only down
 //   ids           Vici's recordIdProblems over every screen of all six scenarios, both ways a decision can
 //                 go, the drafts opened, the guide and the live-run dialog (needs ViciDesign, as vici does)
 // Usage: NODE_PATH="$(npm root -g)" node tests/showcase.mjs [case…]
@@ -54,7 +54,7 @@ async function open(query = "?guide=0", { width = 1920, height = 1080, theme = "
 const at = (page) => page.evaluate(() => ({
   step: document.querySelector('#steps [aria-current="step"]')?.closest("li")?.dataset.step || null,
   query: location.search,
-  title: document.getElementById("story-title").textContent.trim()
+  title: document.getElementById("claim").textContent.replace(/\s+/g, " ").trim()
 }));
 // Each key figure: its value, the old value a decision struck through (vc-stat__was), its note and tone.
 const kpis = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-vc-kpi]")].map((t) => {
@@ -77,13 +77,13 @@ try {
     const { context, page, errors } = await open();
     const steps = await page.$$eval("#steps li", (els) => els.map((li) => `${li.dataset.step}:${li.querySelector(".vc-step__label").firstChild.textContent.trim()}`));
     check(steps.join("|") === STEP_IDS.map((id, i) => `${id}:${LABELS[i]}`).join("|"), `the steps under the header read ${steps.join(", ")}`);
-    const below = await page.evaluate(() => document.getElementById("steps").getBoundingClientRect().top >= document.querySelector(".app-header").getBoundingClientRect().bottom - 1);
-    check(below, "the steps sit under the header");
+    const inBand = await page.evaluate(() => !!document.getElementById("steps").closest(".vc-header"));
+    check(inBand, "the steps stand in the band");
     let s = await at(page);
     check(s.step === "spot" && !/step=/.test(s.query), `the page opens on Spot with a clean address (${s.step}, "${s.query}")`);
     await page.click('#steps [data-step="calculate"] button');
     s = await at(page);
-    check(s.step === "calculate" && /step=calculate/.test(s.query) && s.title === `${DEMO["stop-plant"]} stops on day ${DEMO["stop-day"]}: ${DEMO.var} at risk`, `a click shows Calculate and writes ?step=calculate ("${s.title}")`);
+    check(s.step === "calculate" && /step=calculate/.test(s.query) && s.title === `${DEMO["stop-plant"]} stops on day ${DEMO["stop-day"]}: ${DEMO.var} at risk over 30 days`, `a click shows Calculate and writes ?step=calculate ("${s.title}")`);
     await press(page, "ArrowRight");
     const right = (await at(page)).step;
     await press(page, "ArrowLeft");
@@ -151,7 +151,7 @@ try {
   const story_ = (seen) => `${seen.map((s) => s.n).filter((n, i, a) => i === 0 || n !== a[i - 1]).join(" → ")} entries over ${(seen[seen.length - 1].t / 1000).toFixed(1)} s`;
 
   await run("run", "RUN OK", async (check) => {
-    // Step 1 plays by itself once the guide closes, and not before.
+    // Step 1 runs once the guide closes, and not before.
     const { context, page, errors } = await open("");
     await page.waitForTimeout(1200);
     const held = await now(page);
@@ -159,28 +159,29 @@ try {
     await page.keyboard.press("Escape");
     const ran = (id) => (s) => s.step === id && s.n > 0 && s.tone !== "working";
     let seen = await watch(page, ran("spot"));
-    const spotWorking = seen.some((s) => s.tone === "working" && s.buttons.includes("pause"));
-    check(guideOpen && held.n === 0 && seen[seen.length - 1].step === "spot" && spotWorking && playsOut(seen), `step 1 waits for the guide (${held.n} entries while it is open), then plays by itself: ${story_(seen)}`);
+    const spotWorking = seen.some((s) => s.tone === "working" && s.buttons.includes("finish"));
+    check(guideOpen && held.n === 0 && /^Ready/.test(held.text) && seen[seen.length - 1].step === "spot" && spotWorking && playsOut(seen), `step 1 waits for the guide (${held.n} entries while it is open: "${held.text}"), then plays out: ${story_(seen)}`);
     const last = seen[seen.length - 1];
-    check(/^Your move\./.test(last.text) && last.buttons.join() === "run", `then the bar asks: "${last.text}" (${last.buttons.join(", ")})`);
+    check(/^Your move \S/.test(last.text) && last.buttons.join() === "run", `then it stops and the bar asks: "${last.text}" (${last.buttons.join(", ")})`);
 
     // Run plays the next step out over time.
     await page.click("#run");
     seen = await watch(page, ran("check"));
     check(seen[0].step === "check" && playsOut(seen), `Run step 2 plays Check out: ${story_(seen)}`);
 
-    // Space pauses and continues; the guide holds a running step too.
+    // Space shows a running step whole; the bar's secondary button does the same.
     await page.click("#run");
     await page.waitForTimeout(900);
+    const running = await now(page);
     await page.evaluate(() => document.activeElement?.blur());
     await page.keyboard.press(" ");
     await page.waitForTimeout(200);
-    const paused = await now(page);
-    await page.waitForTimeout(1600);
-    const still = await now(page);
-    await page.keyboard.press(" ");
-    const resumed = (await watch(page, (x) => x.n > still.n, 6000)).pop();
-    check(paused.step === "calculate" && /^Paused\./.test(paused.text) && paused.buttons.join() === "resume" && still.n === paused.n && resumed.n > paused.n && resumed.tone === "working", `Space pauses Calculate at ${paused.n} entries ("${paused.text}"), holds it ${still.n === paused.n ? "still" : "moving"}, and continues to ${resumed.n}`);
+    const whole = await now(page);
+    check(running.step === "calculate" && running.tone === "working" && /stops at the end of this step/.test(running.text) && running.buttons.join() === "finish" && whole.tone !== "working" && whole.n > running.n && whole.buttons.join() === "run", `while Calculate plays ("${running.text}"), Space shows it whole: ${running.n} to ${whole.n} entries, then "${whole.text}"`);
+
+    // The guide holds a running step; closing it lets the step go on.
+    await page.click("#run");
+    await page.waitForTimeout(700);
     await page.click('[data-vc-guide-open="guide"]');
     await page.waitForTimeout(200);
     const inGuide = await now(page);
@@ -188,20 +189,21 @@ try {
     const underGuide = await now(page);
     await page.keyboard.press("Escape");
     const afterGuide = (await watch(page, (x) => x.n > underGuide.n, 6000)).pop();
-    check(underGuide.n === inGuide.n && /^Paused\./.test(inGuide.text) && afterGuide.n > underGuide.n, `opening the guide holds the step at ${inGuide.n} entries; closing it goes on (${afterGuide.n})`);
-
-    // The right arrow finishes a running step; an approval then runs Prepare by itself.
-    await page.keyboard.press("ArrowRight");
+    check(inGuide.step === "propose" && underGuide.n === inGuide.n && afterGuide.n > underGuide.n, `opening the guide holds Propose at ${inGuide.n} entries; closing it goes on (${afterGuide.n})`);
+    await page.click("#finish");
     await page.waitForTimeout(150);
-    await page.click("#run");
-    seen = await watch(page, (s) => s.buttons.includes("approve-rec"));
-    const ask = seen[seen.length - 1];
-    check(ask.step === "propose" && /^Your decision\. The agent recommends option [A-D]/.test(ask.text), `after Propose the bar asks for the decision: "${ask.text}"`);
+    const ask = await now(page);
+    check(ask.step === "propose" && /^Your decision The agent recommends option [A-D]/.test(ask.text) && ask.buttons.join() === "approve-rec", `after Propose the bar asks for the decision: "${ask.text}"`);
+
+    // An approval opens nothing by itself: the page stays on Propose and offers step 5.
     await page.click("#approve-rec");
+    seen = await watch(page, () => false, 3000);
+    const after = seen[seen.length - 1];
+    check(seen.every((s) => s.step === "propose" && s.tone !== "working") && after.buttons.join() === "run" && /^Your move/.test(after.text), `Approve option ${DEMO.rec} stays on Propose for 3 s and offers Run step 5: "${after.text}"`);
+    await page.click("#run");
     seen = await watch(page, (s) => s.step === "prepare" && s.buttons.includes("approve-all"));
-    const queued = seen.find((s) => s.step === "propose" && /^Approved\./.test(s.text));
     const prep = seen.filter((s) => s.step === "prepare");
-    check(!!queued && prep.length && playsOut(prep) && /^Your approval\./.test(prep[prep.length - 1].text), `Approve option ${DEMO.rec} runs Prepare by itself: "${queued?.text || "no Approved."}", then ${story_(prep)}, then "${prep[prep.length - 1]?.text}"`);
+    check(prep.length && playsOut(prep) && /^Your approval /.test(prep[prep.length - 1].text), `Run step 5 plays Prepare out (${story_(prep)}), then "${prep[prep.length - 1]?.text}"`);
     check(!errors.length, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
     await context.close();
 
@@ -222,7 +224,7 @@ try {
     // in view and uncovered, and draw attention; the bar's words must say whose move it is.
     const barProblems = (plant = null) => {
       const undo = [];
-      if (plant === "static") { const f = document.querySelector(".story-foot"); f.style.position = "static"; document.getElementById("story").scrollTop = 0; undo.push(() => { f.style.position = ""; }); }
+      if (plant === "away") { const f = document.getElementById("move"); f.style.transform = `translateY(${innerHeight}px)`; undo.push(() => { f.style.transform = ""; }); }
       if (plant === "calm") { const b = document.querySelector("#move [data-attention]"); b.classList.remove("vc-attention"); undo.push(() => b.classList.add("vc-attention")); }
       if (plant === "two") { const c = document.querySelector("#move [data-attention]").cloneNode(true); c.removeAttribute("id"); document.getElementById("story-card").prepend(c); undo.push(() => c.remove()); }
       const out = [];
@@ -230,7 +232,7 @@ try {
       const r = bar.getBoundingClientRect();
       if (!(r.height > 10 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1)) out.push("the bar is out of view");
       const text = document.getElementById("move-text").textContent.replace(/\s+/g, " ").trim();
-      if (!/^(Your move|Your decision|Your approval|Paused)\. \S/.test(text)) out.push(`the bar does not say what to do ("${text}")`);
+      if (!/^(Your move|Your decision|Your approval) \S/.test(text)) out.push(`the bar does not say what to do ("${text}")`);
       const shown = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility === "visible"; };
       const primary = [...document.querySelectorAll(".vc-button")].filter((b) => shown(b) && !/vc-button--(secondary|ghost|danger|link)\b/.test(b.className));
       if (primary.length !== 1 || !bar.contains(primary[0])) out.push(`${primary.length} primary buttons (${primary.map((b) => b.textContent.trim()).join(", ")}), not one in the bar`);
@@ -249,20 +251,13 @@ try {
       const { context, page, errors } = await open("?guide=0", { width, height });
       const points = [];
       const visit = async (name) => { const s = await now(page); points.push([name, s.text, await asks(page), await page.$eval("#move-actions button[data-attention]", (b) => b.textContent.trim()).catch(() => "")]); };
-      await watch(page, (s) => s.buttons.includes("pause"));
+      await watch(page, (s) => s.buttons.includes("finish"));
       await page.keyboard.press("ArrowRight");
       await page.waitForTimeout(150);
       await visit("Spot done");
       for (const n of [2, 3, 4]) {
         await page.click("#run");
         await page.waitForTimeout(700);
-        if (n === 3) {
-          await page.evaluate(() => document.activeElement?.blur());
-          await page.keyboard.press(" ");
-          await page.waitForTimeout(150);
-          await visit("Calculate paused");
-          await page.keyboard.press(" ");
-        }
         await page.keyboard.press("ArrowRight");
         await page.waitForTimeout(150);
         await visit(`step ${n} done`);
@@ -271,13 +266,16 @@ try {
       if (width === 1280) {
         await page.click('#steps [data-step="calculate"] button');
         await page.waitForTimeout(150);
-        const planted = { static: await asks(page, "static"), calm: await asks(page, "calm"), two: await asks(page, "two") };
+        const planted = { away: await asks(page, "away"), calm: await asks(page, "calm"), two: await asks(page, "two") };
         const clean = await asks(page);
-        check(planted.static.some((p) => /out of view/.test(p)) && planted.calm.some((p) => /draw attention/.test(p)) && planted.two.some((p) => /2 primary buttons/.test(p)) && !clean.length, `the controls fail as they must: a bar that scrolls away (${planted.static.join("; ") || "passed"}), a button that does not draw attention (${planted.calm.join("; ") || "passed"}), a second dark button (${planted.two.join("; ") || "passed"}), while the page itself passes (${clean.join("; ") || "no problem"})`);
+        check(planted.away.some((p) => /out of view/.test(p)) && planted.calm.some((p) => /draw attention/.test(p)) && planted.two.some((p) => /2 primary buttons/.test(p)) && !clean.length, `the controls fail as they must: a bar moved out of the window (${planted.away.join("; ") || "passed"}), a button that does not draw attention (${planted.calm.join("; ") || "passed"}), a second dark button (${planted.two.join("; ") || "passed"}), while the page itself passes (${clean.join("; ") || "no problem"})`);
         await page.click('#steps [data-step="propose"] button');
         await page.waitForTimeout(150);
       }
       await page.click("#approve-rec");
+      await page.waitForTimeout(150);
+      await visit("decided");
+      await page.click("#run");
       await watch(page, (s) => s.step === "prepare" && s.tone === "working");
       await page.keyboard.press("ArrowRight");
       await page.waitForTimeout(150);
@@ -287,15 +285,15 @@ try {
       await page.waitForTimeout(150);
       const end = await now(page);
       const failed = points.filter(([, , p]) => p.length);
-      check(points.length === 6 && !failed.length && !errors.length, `${width} × ${height}: the bar asks at all ${points.length} waiting points (${points.map(([n, t]) => `${n}: "${t.split(". ")[0]}."`).join(", ")})${failed.length ? `; ${failed.map(([n, , p]) => `${n}: ${p.join(", ")}`).join("; ")}` : ""}${errors.length ? `; errors: ${errors.join(" | ")}` : ""}`);
-      check(/^Done\. From the report to your decision in \d+:\d\d\. Nothing was sent\./.test(end.text) && end.buttons.join() === "again,cases", `${width} × ${height}: at the end it says "${end.text}" and offers ${end.buttons.join(", ")}`);
+      check(points.length === 6 && !failed.length && !errors.length, `${width} × ${height}: the bar asks at all ${points.length} waiting points (${points.map(([n, t]) => `${n}: "${t.split(" ").slice(0, 2).join(" ")}"`).join(", ")})${failed.length ? `; ${failed.map(([n, , p]) => `${n}: ${p.join(", ")}`).join("; ")}` : ""}${errors.length ? `; errors: ${errors.join(" | ")}` : ""}`);
+      check(/^Done From the report to your decision in \d+:\d\d\. Nothing was sent\./.test(end.text) && end.buttons.join() === "again,cases", `${width} × ${height}: at the end it says "${end.text}" and offers ${end.buttons.join(", ")}`);
       if (width === VIEWPORTS[0][0]) {
         // The talk track tells the presenter what to press, in the bar's own words. The control: the step
         // names alone must not pass.
         const track = await page.$$eval('#guide [data-vc-chapter="present"] .vc-guide__path > li strong', (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
         const labelAt = (name) => points.find(([n]) => n === name)?.[3] || "(none)";
         const short = (l) => l.split(":")[0];
-        const want = [["Spot", "by itself"], ["Check", labelAt("Spot done")], ["Calculate", labelAt("step 2 done")], ["Propose", labelAt("step 3 done")], ["Propose", labelAt("step 4 done")], ["Prepare", "by itself"], ["Prepare", labelAt("Prepare done")]];
+        const want = [["Spot", "press Start"], ["Check", labelAt("Spot done")], ["Calculate", labelAt("step 2 done")], ["Propose", labelAt("step 3 done")], ["Propose", labelAt("step 4 done")], ["Prepare", labelAt("decided")], ["Prepare", labelAt("Prepare done")]];
         const missing = (lines) => want.filter(([step, l]) => !(lines[LABELS.indexOf(step)] || "").includes(short(l)));
         const control = missing(track.map((t) => t.split(":")[0]));
         check(track.length === 5 && !missing(track).length && control.length === want.length, `the talk track names what to press, in the bar's words: ${want.map(([st, l]) => `${st} "${short(l)}"`).join(", ")}${missing(track).length ? `; missing ${missing(track).map(([st, l]) => `${st} "${short(l)}"`).join(", ")}` : ""} (the step names alone miss ${control.length} of ${want.length})`);
@@ -309,7 +307,7 @@ try {
     const tangier = story.findScenario("tangier");
     const first = await page.evaluate(() => ({ name: document.getElementById("scenario-name").textContent, map: document.getElementById("map-title").textContent, hidden: document.getElementById("scenario-menu").hidden, text: document.body.innerText }));
     const others = story.scenarioList().slice(1);
-    check(first.name === tangier.short && first.map === tangier.short && (await at(page)).title === tangier.title, `the Tangier fire carries the demo ("${first.name}")`);
+    check(first.name === tangier.short && first.map === tangier.short && (await at(page)).title === `An unconfirmed report puts ${DEMO.var} at risk`, `the Tangier fire carries the demo ("${first.name}")`);
     check(first.hidden && others.every((o) => !first.text.includes(o.short)), "the other five scenarios are not on the first screen");
     await page.click("#scenario-button");
     const items = await page.$$eval("#scenario-menu .vc-menu__item", (els) => els.map((b) => `${b.getAttribute("aria-checked") === "true" ? "*" : ""}${b.firstChild.textContent}`));
@@ -320,7 +318,7 @@ try {
     const k = await kpis(page);
     const r = figsOf(rhine.id);
     const s = await at(page);
-    check(/scenario=rhine/.test(s.query) && s.step === "spot" && s.title === rhine.title && k["Value at risk"].value === r.var && k["First line stop in"].value === norm(r["stop-days"]), `choosing the Rhine writes ?scenario=rhine and its figures (${k["Value at risk"].value}, ${k["First line stop in"].value})`);
+    check(/scenario=rhine/.test(s.query) && s.step === "spot" && s.title === `An unconfirmed report puts ${r.var} at risk` && k["Value at risk"].value === r.var && k["First line stop in"].value === norm(r["stop-days"]), `choosing the Rhine writes ?scenario=rhine and its figures (${k["Value at risk"].value}, ${k["First line stop in"].value})`);
     await page.click("#scenario-button");
     await page.click(`#scenario-menu .vc-menu__item:has-text("${tangier.title}")`);
     await page.waitForTimeout(150);
@@ -330,7 +328,7 @@ try {
     const linked = await open("?scenario=hsinchu&step=calculate&guide=0");
     const h = figsOf("SC-HSC-QUAKE");
     const ls = await at(linked.page);
-    check(ls.step === "calculate" && ls.title === `${h["stop-plant"]} stops on day ${h["stop-day"]}: ${h.var} at risk`, `?scenario=hsinchu&step=calculate opens there ("${ls.title}")`);
+    check(ls.step === "calculate" && ls.title === `${h["stop-plant"]} stops on day ${h["stop-day"]}: ${h.var} at risk over 30 days`, `?scenario=hsinchu&step=calculate opens there ("${ls.title}")`);
     await linked.context.close();
   });
 
@@ -343,43 +341,46 @@ try {
     const lab = controls.filter((c) => /\b(model|live scan|abort|diagnostics|options|outbox|audit|speed)\b|×\s?[124]\b/i.test(c));
     check(!lab.length && !(await page.$("select")), `no Model, replay speed, Live scan, Abort or Diagnostics control on the first screen${lab.length ? `; found ${lab.join(", ")}` : ""}`);
     check(controls.length <= 16, `${controls.length} controls on the first screen: ${controls.join(" · ")}`);
-    // While the simulation plays, nothing invites a press to begin: the talk track starts with the steps,
-    // and the live run's button says live and stands after them, the AI notice beside it. The control: the
-    // same button moved before the steps is caught.
+    // Run it live is the visitor's option: it says live and stands after the steps, in the foot, the AI
+    // notice beside it. The control: the same button moved into the band before the steps is caught.
     const liveProblems = (plant) => page.evaluate((plant) => {
-      const talk = document.querySelector(".talk-track");
       const live = document.getElementById("start");
-      if (plant) talk.prepend(live);
-      const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-      const first = [...talk.querySelectorAll("button")].filter(shown).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0];
-      const notice = talk.querySelector(".ai-notice").getBoundingClientRect();
+      const home = live.parentElement;
+      const steps = document.getElementById("steps");
+      if (plant) steps.before(live);
+      const notice = document.querySelector(".live-entry .ai-notice");
       const r = live.getBoundingClientRect();
+      const n = notice.getBoundingClientRect();
       const out = [];
-      if (!first.closest("#steps")) out.push(`the talk track starts with "${first.textContent.trim()}"`);
+      if (!live.closest(".vc-screen__foot")) out.push("the live button is not in the foot");
+      if (!(steps.compareDocumentPosition(live) & Node.DOCUMENT_POSITION_FOLLOWING)) out.push("the live button stands before the steps");
       if (!/\blive\b/i.test(live.textContent) || /^\s*start\b/i.test(live.textContent) || live.querySelector(".vc-icon--play")) out.push(`the live button reads "${live.textContent.trim()}"`);
-      if (r.left < document.getElementById("steps").getBoundingClientRect().right) out.push("the live button stands before the end of the steps");
-      if (Math.max(notice.left - r.right, r.left - notice.right) > 16 || Math.abs(notice.top + notice.height / 2 - r.top - r.height / 2) > 12) out.push("the AI notice is not beside the live button");
-      if (!/You are interacting with an AI system/.test(talk.querySelector(".ai-notice").textContent)) out.push("the AI notice lost its words");
-      if (plant) talk.append(live);
+      if (Math.max(n.left - r.right, r.left - n.right) > 16 || Math.abs(n.top + n.height / 2 - r.top - r.height / 2) > 12) out.push("the AI notice is not beside the live button");
+      if (!/You are interacting with an AI system/.test(notice.textContent)) out.push("the AI notice lost its words");
+      if (plant) home.prepend(live);
       return out;
     }, plant);
     const planted = await liveProblems(true);
     const clean = await liveProblems(false);
-    const playing = await page.evaluate(() => document.getElementById("move").dataset.tone);
-    check(planted.length > 0 && !clean.length && playing === "working", `while step 1 plays, the talk track starts with the steps and Run it live stands after them, the AI notice beside it${clean.length ? `; ${clean.join("; ")}` : ""} (a button moved before the steps is caught: ${planted.join("; ") || "missed"})`);
+    check(planted.length > 0 && !clean.length, `Run it live stands after the steps, in the foot, the AI notice beside it${clean.length ? `; ${clean.join("; ")}` : ""} (a button moved before the steps is caught: ${planted.join("; ") || "missed"})`);
     await page.click("#start");
     await page.waitForTimeout(150);
     const dialog = await page.evaluate(() => {
       const d = document.getElementById("start-dialog");
-      const cards = [...d.querySelectorAll(".start-card h3")].map((h) => h.textContent.trim());
-      return { open: d.open, title: d.querySelector(".vc-dialog__title").textContent.trim(), cards, focus: document.activeElement?.id, notice: d.querySelector(".start-card--live").innerText.includes("You are interacting with an AI system"), key: d.querySelector("#key-input")?.type, estimate: d.querySelector('.start-card [data-fig="estimate"]').textContent };
+      const k = d.querySelector("#key-input");
+      return { open: d.open, live: d.classList.contains("vc-live"), title: d.querySelector(".vc-dialog__title").textContent.trim(), focus: document.activeElement?.id, notice: d.innerText.includes("You are interacting with an AI system"), key: k.type, auto: k.getAutocomplete ? k.autocomplete : k.getAttribute("autocomplete"), outsideForm: !k.closest("form"), estimate: d.querySelector("#live-estimate strong").textContent, disabled: d.querySelector("#start-live").disabled, ack: d.querySelector("#live-ack").checked };
     });
-    check(dialog.open && dialog.title === "Simulation or live run" && dialog.cards.join("|") === "Simulation|Live run" && dialog.focus === "key-input", `Run it live asks "${dialog.title}": ${dialog.cards.join(", ")}, the focus on the key field (${dialog.focus})`);
-    check(dialog.notice && dialog.key === "password" && dialog.estimate === DEMO.estimate, `the live run asks for the visitor's own key, says it is an AI and costs about ${dialog.estimate}`);
-    await page.click("#start-sim");
+    check(dialog.open && dialog.live && dialog.title === "Run it live" && dialog.focus === "key-input", `Run it live opens Vici's live-run dialog "${dialog.title}", the focus on the key field (${dialog.focus})`);
+    check(dialog.notice && dialog.key === "password" && dialog.auto === "off" && dialog.outsideForm && dialog.estimate === DEMO.estimate, `it asks for the visitor's own key (hidden, autocomplete off, outside any form), says it is an AI and costs about ${dialog.estimate}`);
+    await page.fill("#key-input", "sk-ant-api03-" + "x".repeat(40));
+    const keyOnly = await page.$eval("#start-live", (b) => b.disabled);
+    await page.check("#live-ack");
+    const both = await page.$eval("#start-live", (b) => b.disabled);
+    check(dialog.disabled && !dialog.ack && keyOnly && !both, `Start the live run waits for a key and the acknowledgement (disabled: ${dialog.disabled}, with a key only: ${keyOnly}, with both: ${both})`);
+    await page.click("#start-dialog [data-vc-close]");
     await page.waitForTimeout(150);
     const after = await page.evaluate(() => ({ open: document.getElementById("start-dialog").open, mode: document.getElementById("mode-text").textContent }));
-    check(!after.open && after.mode === "SIMULATION" && (await at(page)).step === "spot", "Run the simulation replays from Spot in the simulated mode");
+    check(!after.open && after.mode === "SIMULATION", `closing the dialog keeps the simulation (${after.mode})`);
     for (const id of STEP_IDS.slice(1)) await page.click(`#steps [data-step="${id}"] button`);
     await page.click('#steps [data-step="propose"] button');
     await page.click('.option[data-recommended="true"] [data-action="approve"]');
@@ -394,46 +395,46 @@ try {
   await run("kpis", "KPIS OK", async (check) => {
     const { context, page, errors } = await open();
     const tiles = await page.evaluate(() => {
-      const header = document.querySelector(".app-header").getBoundingClientRect();
-      return [...document.querySelectorAll("[data-vc-kpi]")].map((t) => { const r = t.getBoundingClientRect(); return { name: t.dataset.vcKpi, inHeader: !!t.closest(".app-header"), right: r.left > innerWidth / 2, top: r.bottom <= header.bottom + 1 }; });
+      const head = document.querySelector(".vc-screen__head").getBoundingClientRect();
+      return [...document.querySelectorAll("[data-vc-kpi]")].map((t) => { const r = t.getBoundingClientRect(); return { name: t.dataset.vcKpi, inHeader: !!t.closest(".vc-screen__head .vc-figures"), right: r.left > innerWidth / 2, top: r.bottom <= head.bottom + 1 }; });
     });
     check(tiles.map((t) => t.name).join("|") === KPI_NAMES.join("|") && tiles.every((t) => t.inHeader && t.right && t.top), `four key figures top right, marked data-vc-kpi: ${tiles.map((t) => t.name).join(", ")}`);
     let k = await kpis(page);
     const before = Object.values(k).every((v) => v.value && !/^(—|-|€0\.00)$/.test(v.value) && v.note);
-    check(before && k["Value at risk"].value === DEMO.var && k["First line stop in"].value === norm(DEMO["stop-days"]) && /^\d+:\d\d$/.test(k["Detection → decision"].value), `before anything happens: ${KPI_NAMES.map((n) => `${n} ${k[n].value} (${k[n].note})`).join("; ")}`);
-    check(k["Session cost"].value === `≈ ${DEMO.estimate}` && k["Session cost"].note === "estimated for a live run", `the simulation estimates the session cost (${k["Session cost"].value}, ${k["Session cost"].note})`);
+    check(before && k["Value at risk"].value === DEMO.var && k["First line stop in"].value === norm(DEMO["stop-days"]) && /^\d+:\d\d$/.test(k["Detection to decision"].value), `before anything happens: ${KPI_NAMES.map((n) => `${n} ${k[n].value} (${k[n].note})`).join("; ")}`);
+    check(k["Session cost"].value === `≈ ${DEMO.estimate}` && k["Session cost"].note === "for a live run; this replay: €0", `the simulation estimates the session cost (${k["Session cost"].value}, ${k["Session cost"].note})`);
     await page.click('#steps [data-step="propose"] button');
     await page.click('.option[data-recommended="true"] [data-action="approve"]');
     await page.waitForTimeout(200);
     k = await kpis(page);
-    const stopped = k["Detection → decision"].value;
+    const stopped = k["Detection to decision"].value;
     await page.waitForTimeout(1300);
-    const later = (await kpis(page))["Detection → decision"].value;
+    const later = (await kpis(page))["Detection to decision"].value;
     check(k["Value at risk"].value === DEMO["rec-left"] && k["Value at risk"].was === DEMO.var && k["Value at risk"].struck && k["Value at risk"].note === `option ${DEMO.rec} approved` && k["Value at risk"].tone === "at_risk", `the approval moves Value at risk from ${k["Value at risk"].was}, struck through, to ${k["Value at risk"].value} (${k["Value at risk"].note})`);
-    check(k["Detection → decision"].tone === "decided" && stopped === later && k["Detection → decision"].note === "stopped at your decision", `the approval stops the clock at ${stopped}, and it says so (${k["Detection → decision"].note})`);
+    check(k["Detection to decision"].tone === "decided" && stopped === later && k["Detection to decision"].note === "stopped at your decision", `the approval stops the clock at ${stopped}, and it says so (${k["Detection to decision"].note})`);
     check((k["First line stop in"].value !== norm(DEMO["stop-days"]) && k["First line stop in"].was === norm(DEMO["stop-days"])) || /slows/.test(k["First line stop in"].note), `First line stop in follows the option (${k["First line stop in"].was ? `${k["First line stop in"].was} struck through, then ` : ""}${k["First line stop in"].value}, ${k["First line stop in"].note})`);
     await page.click("#restart");
     await page.waitForTimeout(150);
     k = await kpis(page);
-    check(k["Value at risk"].value === DEMO.var && !k["Value at risk"].was && k["Detection → decision"].tone === "", "Start over puts the figures back");
+    check(k["Value at risk"].value === DEMO.var && !k["Value at risk"].was && k["Detection to decision"].tone === "", "Start over puts the figures back");
     check(!errors.length, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
     await context.close();
 
     // With the guide open, the clock waits; it starts when the guide closes.
     const guided = await open("");
     await guided.page.waitForTimeout(1300);
-    const waiting = (await kpis(guided.page))["Detection → decision"].value;
+    const waiting = (await kpis(guided.page))["Detection to decision"].value;
     await guided.page.keyboard.press("Escape");
     await guided.page.waitForTimeout(1300);
     const running = await kpis(guided.page);
-    check(waiting === "0:00" && running["Detection → decision"].value !== "0:00" && running["Detection → decision"].note === "running since the report", `the clock waits for the guide (${waiting}), then runs (${running["Detection → decision"].value})`);
+    check(waiting === "0:00" && running["Detection to decision"].value !== "0:00" && running["Detection to decision"].note === "running since the report", `the clock waits for the guide (${waiting}), then runs (${running["Detection to decision"].value})`);
     await guided.context.close();
   });
 
   // The header: its height, and the key figures that do not read in full (a cut note or a tile too narrow).
   const headerNow = (page) => page.evaluate(() => ({
-    height: Math.round(document.querySelector(".app-header").getBoundingClientRect().height),
-    cut: [...document.querySelectorAll("[data-vc-kpi]")].filter((t) => [t, ...t.querySelectorAll("p")].some((e) => e.scrollWidth > e.clientWidth + 1)).map((t) => `${t.dataset.vcKpi} (${t.querySelector(".kpi-note").textContent.trim()})`)
+    height: Math.round(document.querySelector(".vc-header").getBoundingClientRect().height),
+    cut: [...document.querySelectorAll("[data-vc-kpi]")].filter((t) => [t, ...t.querySelectorAll("span")].some((e) => e.scrollWidth > e.clientWidth + 1)).map((t) => `${t.dataset.vcKpi} (${t.querySelector(".kpi-note").textContent.trim()})`)
   }));
   // The map's labels: any that overlaps another label or another site's mark, and any the map hid. plant
   // moves one label onto another first, as a control.
@@ -450,13 +451,14 @@ try {
     return out;
   }, plant);
   // The decision: where the bar asks for it, every option, Do nothing included, shows in full above the bar.
-  // plant puts the columns back as they were before 2.1.1, which hid Do nothing at 1280 × 720: a control.
+  // plant pushes the options down by a window's height, as a story that grew would: a control.
   const decisionProblems = (page, plant = false) => page.evaluate((plant) => {
-    const ws = document.querySelector(".workspace");
-    if (plant) ws.style.gridTemplateColumns = "minmax(0, 52fr) minmax(0, 48fr)";
+    const spacer = document.createElement("div");
+    spacer.style.height = `${innerHeight}px`;
+    if (plant) document.querySelector(".options, .option")?.before(spacer);
     const out = [];
     const asks = document.getElementById("move-text").textContent.replace(/\s+/g, " ").trim();
-    if (!/^Your decision\./.test(asks)) out.push(`the bar does not ask for the decision ("${asks.slice(0, 40)}")`);
+    if (!/^Your decision /.test(asks)) out.push(`the bar does not ask for the decision ("${asks.slice(0, 40)}")`);
     const story = document.getElementById("story").getBoundingClientRect();
     for (const o of document.querySelectorAll(".option")) {
       const name = o.dataset.option === "baseline" ? "Do nothing" : `option ${o.querySelector(".option-letter").textContent}`;
@@ -469,7 +471,7 @@ try {
         }
       }
     }
-    if (plant) ws.style.gridTemplateColumns = "";
+    spacer.remove();
     return out;
   }, plant);
   await run("layout", "LAYOUT OK", async (check) => {
@@ -486,7 +488,7 @@ try {
             if (d.length) problems.push(`the decision: ${d.join("; ")}`);
             if (width === 1280 && theme === "light") {
               const planted = await decisionProblems(page, true);
-              check(planted.some((p) => /^Do nothing/.test(p)), `the decision check catches Do nothing hidden by the bar under the old columns (${planted.join("; ") || "nothing caught"})`);
+              check(planted.some((p) => /^Do nothing/.test(p)), `the decision check catches Do nothing pushed out of view (${planted.join("; ") || "nothing caught"})`);
             }
             await page.click('.option[data-recommended="true"] [data-action="approve"]');
           }
@@ -495,7 +497,7 @@ try {
           const m = await page.evaluate(() => {
             const inView = (sel) => { const e = document.querySelector(sel); if (!e || e.hidden) return true; const r = e.getBoundingClientRect(); return r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; };
             const covered = [...document.querySelectorAll("#move-actions button")].filter((b) => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !hit || !b.contains(hit); }).map((b) => b.textContent.trim());
-            const parts = [".app-header", ".intro", ".talk-track", "#map", "#story-title", "#move"].filter((s) => !inView(s));
+            const parts = [".vc-header", ".vc-screen__head", "#claim", ".vc-figures", "#map", "#move"].filter((s) => !inView(s));
             const ids = (document.getElementById("story").innerText.match(/\b(?:S|A|N|PL|P|R|ALT)-[A-Z]{2,}[A-Z0-9-]*\b/g) || []);
             return { wide: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight, parts, covered, ids };
           });
@@ -585,9 +587,9 @@ try {
         }
         if (sc.slug === "tangier" && choice === "recommended") {
           // The control: an id planted on the screen is caught by the same path.
-          const title = await page.evaluate(() => { const t = document.getElementById("story-title"); const was = t.textContent; t.textContent += " (S-TNG-HAR)"; return was; });
-          check(recordIdProblems(await text(page), ids).length > 0, "control: an id planted in the story's title is caught");
-          await page.evaluate((was) => { document.getElementById("story-title").textContent = was; }, title);
+          const title = await page.evaluate(() => { const t = document.getElementById("claim"); const was = t.innerHTML; t.append(" (S-TNG-HAR)"); return was; });
+          check(recordIdProblems(await text(page), ids).length > 0, "control: an id planted in the claim is caught");
+          await page.evaluate((was) => { document.getElementById("claim").innerHTML = was; }, title);
           await page.click('[data-vc-guide-open="guide"]');
           await page.waitForTimeout(120);
           for (const b of await page.$$("#guide .vc-guide__rail .vc-step__button")) { await b.click(); await page.waitForTimeout(60); await look(page, "the guide"); }

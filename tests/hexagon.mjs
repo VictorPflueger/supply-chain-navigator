@@ -1,15 +1,17 @@
-// The hexagon rule of Vici (its hexagon guideline): nothing in the app is round. What would be a
-// circle is a flat-top hexagon, what would be a pill a hex capsule with pointed ends. Modelled on
-// Vici's scripts/check-hex.mjs, in three parts:
+// The form rule of Vici 2.0 (DESIGN.md, Shapes): square corners. This suite began as 1.x's hexagon rule,
+// "nothing round"; 2.0 keeps all of that and adds "no rounded corner and no hexagon either". Four parts:
 //   1. round CSS in the app's own files: a border-radius of 25 % or more, 40 px or more or 2.5 rem or
 //      more, viewport units in a radius, circle() or ellipse() in a clip path, a radial gradient in a
 //      background or a mask;
 //   2. round drawing code in its HTML, CSS and JavaScript: <circle>, <ellipse>, a <rect> whose rx is
 //      at least half its height, "circle" or "ellipse" handed to anything that creates elements,
 //      arc( and ellipse( on a canvas, and SVG path data with arc commands;
-//   3. the rendered app in both themes: any element (or ::before and ::after) whose corner radius is at
-//      least half its height or width, round clip paths and radial gradients in the computed styles,
-//      and circle, ellipse, pill-shaped rect and arc-command path elements.
+//   3. Vici's own shape rule (scripts/lib/shape.mjs at the pinned commit) over the app's CSS and HTML:
+//      any rounded corner, polygon or hexagon geometry, blended gradients and glows (needs ViciDesign);
+//   4. the rendered app in both themes: any element (or ::before and ::after) with a corner radius above
+//      0 outside the radio dot, the switch thumb and the spinner, a polygon clip, round clip paths and
+//      radial gradients in the computed styles, and circle, ellipse, pill-shaped rect, arc-command path
+//      and six-cornered polygon elements.
 // Each part first proves on planted examples that it catches every kind, and the test fails if one
 // slips through. vici/ is Vici's own (Vici checks it); tests/ is not part of the app. An exception
 // needs its reason, written in EXCEPTIONS below.
@@ -19,7 +21,8 @@
 //        node tests/hexagon.mjs files       (parts 1 and 2 only, no browser)
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { APP_ROOT, ONLY, launchBrowser, serveStatic, NETWORK_NOISE, STEP_IDS } from "./lib/harness.mjs";
+import { pathToFileURL } from "node:url";
+import { APP_ROOT, ONLY, launchBrowser, serveStatic, viciDir, REQUIRE_VICI, NETWORK_NOISE, STEP_IDS } from "./lib/harness.mjs";
 
 const NAME = "Navigator";
 
@@ -195,7 +198,30 @@ const report = [];
   report.push(`${missed.length ? "FAIL" : "PASS"}  files: the scan caught ${FIXTURES.length - missed.length}/${FIXTURES.length} planted examples and scanned ${files.length} of ${NAME}'s files: ${found ? `${found} round thing(s)` : "nothing round"}`);
 }
 
-// Part 3: the rendered app -------------------------------------------------------------------------
+// Part 3: Vici's own shape rule over the app's CSS and HTML ------------------------------------------
+{
+  const dir = viciDir();
+  if (!dir) {
+    if (REQUIRE_VICI) failures.push("vici shape: no ViciDesign checkout for scripts/lib/shape.mjs");
+    report.push(`${REQUIRE_VICI ? "FAIL" : "SKIP"}  Vici's shape rule: no ViciDesign checkout`);
+  } else {
+    const { shapeProblems, htmlShapeProblems, svgShapeProblems } = await import(pathToFileURL(path.join(dir, "scripts", "lib", "shape.mjs")).href);
+    const control = [...shapeProblems(".a { border-radius: 4px; }", { file: "planted.css" }), ...shapeProblems(".a { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }", { file: "planted.css" })];
+    if (control.length !== 2) failures.push(`vici shape self-test: caught ${control.length} of 2 planted (a 4 px corner, a hexagon clip)`);
+    const found = [];
+    for (const f of appFiles()) {
+      const rel = path.relative(APP_ROOT, f);
+      const text = readFileSync(f, "utf8");
+      if (rel.endsWith(".css")) found.push(...shapeProblems(text, { file: rel }));
+      else if (rel.endsWith(".html")) found.push(...htmlShapeProblems(text, { file: rel }));
+      else if (rel.endsWith(".svg") || /\.m?js$/.test(rel)) found.push(...svgShapeProblems(text, { file: rel }));
+    }
+    for (const f of found) failures.push(`vici shape: ${f}`);
+    report.push(`${found.length || control.length !== 2 ? "FAIL" : "PASS"}  Vici's shape rule over the app's files: ${found.length ? `${found.length} problem(s)` : "square, flat, no hexagon"} (its self-test caught ${control.length} of 2 planted)`);
+  }
+}
+
+// Part 4: the rendered app -------------------------------------------------------------------------
 /** Runs in the page: everything round that is drawn. Returns findings as strings. */
 function roundInPage() {
   const out = [];
@@ -217,7 +243,16 @@ function roundInPage() {
     else if (el instanceof HTMLElement) { w = el.offsetWidth; h = el.offsetHeight; }
     else { const r = el.getBoundingClientRect(); w = r.width; h = r.height; }
     const what = `${name(el)}${pseudo || ""}`;
-    if (w > 0 && h > 0) {
+    // Vici 2.0: square corners, round only for the radio dot, the switch thumb and the spinner.
+    const allowed = el.matches('input[type="radio"], .vc-radio *, .vc-switch, .vc-switch *, .vc-spinner, .vc-spinner *');
+    if (w > 0 && h > 0 && !allowed) {
+      for (const c of CORNERS) {
+        const v = cs.getPropertyValue(c).trim();
+        if (v && !/^0(px)?( 0(px)?)?$/.test(v)) { out.push(`${what}: a rounded corner (${c} ${v}); boxes are square`); break; }
+      }
+    }
+    if (/\bpolygon\(/.test(cs.clipPath || "")) out.push(`${what}: polygon geometry in clip-path; boxes are square`);
+    if (w > 0 && h > 0 && !allowed) {
       for (const c of CORNERS) {
         const [a, b = a] = cs.getPropertyValue(c).trim().split(/\s+/);
         const rh = px(a, w);
@@ -245,6 +280,7 @@ function roundInPage() {
     if (rx > 0 && (rx >= hh / 2 - 0.01 || rx >= ww / 2 - 0.01)) out.push(`<rect rx="${rx}"> in ${name(el.ownerSVGElement || el)}`);
   }
   for (const el of document.querySelectorAll("path")) if (/[Aa]/.test(el.getAttribute("d") || "")) out.push(`<path> with an arc in ${name(el.ownerSVGElement || el)}`);
+  for (const el of document.querySelectorAll("polygon")) if ((el.getAttribute("points") || "").trim().split(/\s+/).length === 6) out.push(`a six-cornered <polygon> (a hexagon) in ${name(el.ownerSVGElement || el)}`);
   return [...new Set(out)];
 }
 
@@ -258,12 +294,12 @@ const PLANTED_PAGE = `<!doctype html><html><head><style>
   .fine { width: 80px; height: 40px; border-radius: 6px; background: #ccc; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 </style></head><body>
   <div class="round"></div><div class="pill"></div><div class="bracket"></div><div class="ring"></div>
-  <div class="clip"></div><div class="dots"></div><div class="fine"></div>
+  <div class="clip"></div><div class="dots"></div><div class="fine"></div><div class="square" style="width:40px;height:40px;background:#333"></div>
   <svg width="200" height="60"><circle cx="10" cy="10" r="8"/><ellipse cx="40" cy="10" rx="8" ry="4"/>
     <rect x="60" y="0" width="40" height="20" rx="10"/><path d="M110 20 A10 10 0 0 1 130 20"/>
-    <polygon points="140,10 145,1 155,1 160,10 155,19 145,19"/></svg>
+    <polygon points="140,10 145,1 155,1 160,10 155,19 145,19"/><polygon points="170,1 180,1 180,11 170,11"/></svg>
 </body></html>`;
-const PLANTED_KINDS = [".round", ".pill", ".bracket", ".ring::after", ".clip", ".dots", "<circle>", "<ellipse>", "<rect rx", "<path> with an arc"];
+const PLANTED_KINDS = [".round", ".pill", ".bracket", ".ring::after", ".clip", ".dots", "<circle>", "<ellipse>", "<rect rx", "<path> with an arc", ".fine: a rounded corner", ".fine: polygon geometry", "six-cornered"];
 
 const filesOnly = ONLY.includes("files");
 if (!filesOnly) {
@@ -275,9 +311,9 @@ if (!filesOnly) {
       await page.setContent(PLANTED_PAGE);
       const found = await page.evaluate(roundInPage);
       const missed = PLANTED_KINDS.filter((k) => !found.some((f) => f.includes(k)));
-      const wrong = found.filter((f) => f.includes(".fine") || f.includes("polygon"));
+      const wrong = found.filter((f) => f.includes(".square"));
       for (const m of missed) failures.push(`self-test: the page check missed a planted example: ${m}`);
-      for (const w of wrong) failures.push(`self-test: the page check flagged a hexagon: ${w}`);
+      for (const w of wrong) failures.push(`self-test: the page check flagged a square box: ${w}`);
       report.push(`${missed.length || wrong.length ? "FAIL" : "PASS"}  page check: caught ${PLANTED_KINDS.length - missed.length}/${PLANTED_KINDS.length} planted examples`);
       await page.close();
     }
@@ -323,7 +359,7 @@ if (!filesOnly) {
 
 console.log(report.join("\n"));
 if (failures.length) {
-  console.error(`\n${failures.map((f) => `✗ ${f}`).join("\n")}\n\n${failures.length} round thing(s) or failed self-test(s). Make them hexagons (Vici's --vc-hex, vc-hex, vc-capsule, vc-cell), or add an exception with its reason.`);
+  console.error(`\n${failures.map((f) => `✗ ${f}`).join("\n")}\n\n${failures.length} round or rounded thing(s), hexagon(s) or failed self-test(s). Vici 2.0 boxes are square: drop the radius or the polygon, or add an exception with its reason.`);
   process.exit(1);
 }
-console.log(`\nNothing round in ${NAME}.\nHEXAGON OK`);
+console.log(`\nNothing round, rounded or six-cornered in ${NAME}: square, as Vici 2.0 draws it.\nSQUARE OK`);

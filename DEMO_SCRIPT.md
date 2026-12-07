@@ -2,33 +2,33 @@
 
 **For** a COO, a head of supply chain or a head of purchasing in automotive or logistics. **Goal:** after five minutes they can repeat one sentence: *"The agent checked a fire report, priced the damage at €19.1M and proposed option B for €984k; a person decided, and nothing left without approval."*
 
-## The four figures at the top
+## The four figures, top right
 
 | Figure | What it shows | In the demo |
 |---|---|---|
 | Value at risk | What stopped lines cost over 30 days, then what is left after your decision | €19.1M, then €1.9M |
 | First line stop in | Days until a plant can no longer build at full rate | 9 days, Leipzig |
-| Detection → decision | From the report on screen to your approval, measured on the page | about 4 minutes |
-| Session cost | What the agent's run costs in model fees | ≈ €0.20 for a live run |
+| Detection to decision | From the report on screen to your approval, measured on the page | about 4 minutes |
+| Session cost | What a live run costs in model fees; this replay costs nothing | ≈ €0.20 for a live run |
 
 ## Before the call
 
-1. Chrome or Edge, full screen (F11), 100 % zoom, light theme; other tabs closed, notifications off.
+1. Chrome or Edge, full screen (F11), 100 % zoom; other tabs and notifications off.
 2. Walk the five steps once. The simulation needs no key and no network.
-3. Let the guide open, or start at `?guide=0` if you explain the showcase yourself.
-4. For a live run, bring your own Anthropic API key, ideally from a workspace with a spend limit, and keep the simulation as the fallback.
+3. Let the guide open, or start at `?guide=0`.
+4. For a live run, bring your own Anthropic API key, ideally from a workspace with a spend limit, and keep the simulation as the fallback. The key stays in the page's memory only.
 
 ## The five minutes
 
 | Time | Step | What to do and say |
 |---|---|---|
-| 0:00 | Spot | Click **Start** on the guide; the agent starts by itself. "An AI agent watches the suppliers of Nordwerk, a fictional maker of electric cars." Point at the four figures: "A fire at a supplier in Tangier puts €19.1M at risk, and Leipzig stops in 9 days unless we act. The clock runs from the report to our decision." |
+| 0:00 | Spot | Click **Start** on the guide; step 1 runs. "An AI agent watches the suppliers of Nordwerk, a fictional maker of electric cars." Point at the four figures: "A fire at a supplier in Tangier puts €19.1M at risk, and Leipzig stops in 9 days unless we act. The clock runs from the report to our decision." |
 | 1:00 | Check | Press **Run step 2**. "One report is not enough. The agent finds a second, independent source before it raises the alert." |
 | 2:00 | Calculate | Press **Run step 3**. "A week's outage would cost €935k; the damage report means five weeks and €19.1M. An engine computes every euro, not the AI, and it found a second line at risk: seats." |
 | 3:00 | Propose | Press **Run step 4**. "Three costed options next to doing nothing. The agent recommends B: €984k cuts the risk to €1.9M." Press **Approve option B**: "A person decides, and the clock stops at about four minutes." |
-| 4:00 | Prepare | It drafts by itself; press **Approve all**. "Four emails and one booking wait for approval; nothing is sent. Live on Claude, the whole run costs about €0.20, and it works the same on your data." |
+| 4:00 | Prepare | Press **Run step 5**, then **Approve all**. "Four emails and one booking wait for approval; nothing is sent. Live on Claude, the whole run costs about €0.20, and it works the same on your data." |
 
-The bar under the agent's words always holds the next button; Space pauses a step.
+Nothing moves on by itself: the bar holds the next button and waits.
 
 Say once: *"In this replay the agent's words are scripted; the engine calculates every figure. Run it live does the same on Claude."*
 
@@ -50,4 +50,4 @@ Say once: *"In this replay the agent's words are scripted; the engine calculates
 
 ## If something goes wrong
 
-Press Home, or **Start over** beside the steps, and carry on from Spot. Every step is also a link, such as `?step=propose`. If a live run stalls, press **Stop the live run** and switch to the simulation.
+Press Home, or **Start over** in the foot, and carry on from Spot. Every step is also a link, such as `?step=propose`. If a live run stalls, press **Stop the live run**, then **Start over**.

@@ -91,7 +91,7 @@ export function createShell(o) {
     const title = document.createElement("strong");
     title.className = "vc-turn__title";
     title.textContent = lead || "Your turn";
-    p.replaceChildren(title, text);
+    p.replaceChildren(title, " ", text);
     $("move-actions").replaceChildren(...actions.map((a) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -217,14 +217,12 @@ export function createShell(o) {
   const ack = $("live-ack");
   const cap = $("live-cap");
   const startLive = $("start-live");
-  const euro = (n) => `€${Number(n).toFixed(2)}`;
   const effort = () => dialog.querySelector('input[name="live-setting"]:checked')?.value || "medium";
   const typedOrHeld = () => keyInput.value.trim() || getKey() || "";
   const refresh = () => {
     const key = getKey();
     $("key-current").hidden = !key;
     $("key-masked").textContent = key ? maskKey(key) : "";
-    $("live-cap-out").textContent = euro(cap.value);
     const est = o.estimate ? o.estimate() : "";
     $("live-estimate").replaceChildren("Estimate with these settings: about ", strong(est), " and ", strong("three minutes"),
       effort() === "high" ? ", more as Thorough thinks longer, never above your cap." : ".");

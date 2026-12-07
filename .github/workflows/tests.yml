@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: VictorPflueger/ViciDesign
-          ref: 7150ac4d6d81782a94de1d7324bbe233271261ac
+          ref: bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235
           path: ViciDesign
           fetch-depth: 0
       - uses: actions/setup-node@v4

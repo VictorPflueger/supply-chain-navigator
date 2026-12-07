@@ -11,8 +11,7 @@ it. Sections 2 to 4 list the exceptions.
 Everything in this repository that is not listed in sections 2, 3 or 4 is
 licensed under the MIT License below. That includes the CSS, the JavaScript,
 the design tokens, the icons, the documentation pages, the starters, the
-integrations, the build and check scripts, and the Vici Mask font
-(assets/fonts/vici-mask.woff2).
+integrations, and the build and check scripts.
 
 MIT License
 
@@ -67,10 +66,12 @@ own file or remove it from scripts/build.mjs.
 3. Fonts: SIL Open Font License 1.1
 -----------------------------------
 
-Bricolage Grotesque, Inter and JetBrains Mono in assets/fonts/ are licensed by
-their authors under the SIL Open Font License, Version 1.1. Each licence text
-sits next to the fonts it covers (assets/fonts/OFL-*.txt). The OFL covers the
-font files, not artwork made with them, such as the wordmarks in section 2.
+Source Serif 4, Source Sans 3 and Source Code Pro in assets/fonts/ are licensed
+by Adobe under the SIL Open Font License, Version 1.1. Each licence text sits
+next to the fonts it covers (assets/fonts/OFL-*.txt). Bricolage Grotesque, from
+which the wordmarks in section 2 were outlined, is kept in scripts/brand/fonts/
+with its licence as the wordmarks' source; Vici no longer ships it. The OFL
+covers the font files, not artwork made with them, such as those wordmarks.
 
 
 4. Other companies' trademarks

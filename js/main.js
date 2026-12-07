@@ -110,7 +110,6 @@ function start() {
     shell.setReached(ORDER[ORDER.length - 1]);
     shell.setCases(scenarioList().map((s) => ({ slug: s.slug, title: s.title, short: s.short, hint: s.category })), scenario.slug);
     $("map-title").textContent = scenario.short;
-    for (const el of document.querySelectorAll('.start-card [data-fig="estimate"]')) el.textContent = eurCents(run.estimateEur);
     shell.setKpi("Session cost", { value: `≈ ${eurCents(run.estimateEur)}`, note: "for a live run; this replay: €0", tone: "" });
     clock.reset();
     clockStarted = false;
@@ -306,7 +305,7 @@ function start() {
     return [...r.drafts.values()].some((d) => d.status === "pending") ? "prepare" : null;
   }
   function done() {
-    const elapsed = run.decision ? mss(clock.elapsedMs()) : null;
+    const elapsed = run.decision && clock.elapsedMs() >= 1000 ? mss(clock.elapsedMs()) : null;
     return {
       tone: "done", lead: "Done",
       text: `${elapsed ? `From the report to your decision in ${elapsed}. ` : ""}Nothing was sent. Start over, or try another scenario.`,
@@ -316,7 +315,7 @@ function start() {
   function ended() {
     const reason = run.live.reason;
     return {
-      tone: "done", lead: run.live.status === "done" ? "Done." : "The live run stopped.",
+      tone: "done", lead: run.live.status === "done" ? "Done" : "The live run stopped",
       text: run.live.status === "done" ? "Nothing was sent. Start over to replay the simulation." : `${reason || "It ended early."} Run it live tries again; Start over replays the simulation.`,
       actions: [{ id: "again", label: "Start over", icon: "refresh", kind: "secondary", onClick: () => load(run.scenario.slug, null) }]
     };
@@ -467,7 +466,7 @@ function fillGuide(figs) {
   const minutes = [...document.querySelectorAll("#guide .vc-guide__path .vc-guide__time")].map((t) => parseFloat(t.textContent));
   figs["decision-min"] = `${minutes.slice(0, ORDER.indexOf("propose") + 1).reduce((a, b) => a + b, 0)} min`;
   figs.model = MODEL.label;
-  for (const el of document.querySelectorAll("#guide [data-fig], .start-card [data-fig='model']")) {
+  for (const el of document.querySelectorAll("#guide [data-fig], #start-dialog [data-fig='model']")) {
     if (figs[el.dataset.fig] !== undefined) el.textContent = figs[el.dataset.fig];
   }
 }
