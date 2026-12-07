@@ -59,14 +59,14 @@ Scope: Navigator rebuilt as a Vici 2.0 exhibit on ViciDesign bc5a0e6c168528a2f8e
   EXPECT: DOCS 3.0.0 OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=f3ee7a3e2e28f9e6f7b062b3481947d683e15c8639f984cab40df1f89c04c2f6; exit=0; EXPECT=matched; output-sha256=328e04937a67095a9a5b1d1eaf61d384aade9eab4b4b8f833589da62a26db985; output-bytes=654; shell=/bin/sh; cwd=/home/user/nav; path=f6b375b648be/16 entries
 
-- [ ] G12: Screenshots at 1920 × 1080, 1280 × 720 and 375 px, light and dark, are on the pull request
-  EVIDENCE: pending
+- [x] G12: Screenshots at 1920 × 1080, 1280 × 720 and 375 px, light and dark, are on the pull request
+  EVIDENCE: 12 screenshots in history/screenshots-3.0.0, shown in PR #10's body (2026-12-07)
 
-- [ ] G13: The review skills of the project instructions ran and their findings are fixed: impeccable audit and critique, unslop, accessibility review against WCAG 2.2 AA, ux-heuristics, refactoring-ui, steve-jobs-design-review, verification-before-completion, code-review
-  EVIDENCE: pending
+- [x] G13: The review skills of the project instructions ran and their findings are fixed: impeccable audit and critique, unslop, accessibility review against WCAG 2.2 AA, ux-heuristics, refactoring-ui, steve-jobs-design-review, verification-before-completion, code-review
+  EVIDENCE: code-review 9 findings fixed; impeccable, ux-heuristics, refactoring-ui, accessibility-review, steve-jobs, unslop: 3 must findings fixed (button names, 24 px step targets, steps on a phone); listed in PR #10 (2026-12-07)
 
-- [ ] G14: The partner review verdict is ready, with nothing on its fix list
-  EVIDENCE: pending
+- [x] G14: The partner review verdict is ready, with nothing on its fix list
+  EVIDENCE: round 3 verdict ready, fix list empty (2026-12-07), after rounds 1 and 2 were fixed
 
 - [ ] G15: The pull request's CI is green, and after the merge the live address serves 3.0.0
   EVIDENCE: pending
