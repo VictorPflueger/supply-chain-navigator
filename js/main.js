@@ -287,7 +287,7 @@ function start() {
       const open = rec && !run.rejected.has(rec.id);
       return {
         tone: "decide", lead: "Your decision",
-        text: open ? `The agent recommends option ${rec.letter}: ${eurCompact(rec.mitigation_cost_eur)} cuts the risk to ${eurCompact(rec.residual_var_eur)}. Approve it, or choose another option above.` : "Approve one of the other options above, or accept the risk.",
+        text: open ? `The agent recommends option ${rec.letter}. Approve it, or choose another option above.` : "Approve one of the other options above, or accept the risk.",
         actions: open ? [{ id: "approve-rec", label: `Approve option ${rec.letter}`, icon: "check", attention: true, onClick: () => decide(rec.id, "approved") }] : []
       };
     }
