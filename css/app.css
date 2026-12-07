@@ -227,6 +227,7 @@
 }
 /* On a phone the band keeps all five steps in view: How it works keeps its name for screen readers and shows its icon. */
 @media (max-width: 29.99em) {
+  .vc-stepper .vc-step__button { min-inline-size: 1.5rem; justify-content: center; }
   .guide-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {

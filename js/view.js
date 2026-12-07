@@ -19,6 +19,8 @@ const h = (tag, attrs = {}, ...kids) => {
   for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) n.append(kid.nodeType ? kid : String(kid));
   return n;
 };
+/** Words for a screen reader only, so six buttons named Approve each say which option they approve. */
+const hidden = (text) => h("span", { class: "vc-visually-hidden" }, text);
 const icon = (name) => h("span", { class: `vc-icon vc-icon--${name}`, "aria-hidden": "true" });
 const all = (run, type, upTo = "prepare") => STEPS.slice(0, STEPS.findIndex((s) => s.id === upTo) + 1).flatMap((s) => run.events[s.id].filter((e) => e.type === type));
 /** Words for people: Nordwerk's record ids, such as "(S-TNG-HAR)", stay in the records. */
@@ -63,7 +65,7 @@ export function claim(run, step) {
     case "propose":
       if (run.decision?.id === "baseline") return ["You accepted the risk: ", last ? eurCompact(last.value_at_risk_eur) : "all of it", " stays at risk"];
       if (opt) return [`You approved option ${opt.letter}: `, eurCompact(opt.residual_var_eur), " is left at risk"];
-      return rec ? [`Option ${rec.letter} for ${eurCompact(rec.mitigation_cost_eur)} leaves `, eurCompact(rec.residual_var_eur), " at risk"] : ["Three options, priced by the engine, and ", "you decide", ""];
+      return rec ? [`Option ${rec.letter} for ${eurCompact(rec.mitigation_cost_eur)} would leave `, eurCompact(rec.residual_var_eur), " at risk"] : ["Three options, priced by the engine, and ", "you decide", ""];
     case "prepare": {
       if (!run.decision) return ["The drafts follow ", "your decision", ""];
       const open = drafts.filter((d) => d.status === "pending").length;
@@ -229,8 +231,8 @@ function optionRow(run, o, hd) {
   else if (state === "rejected") actions = h("span", { class: "option-tag" }, "Rejected");
   else if (state === "passed") actions = h("span", { class: "option-tag" }, "Not chosen");
   else actions = h("div", { class: "option-actions" },
-    h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { option: o.id, action: "approve" }, on: { click: () => hd.decide(o.id, "approved") } }, icon("check"), isBase ? "Accept the risk" : "Approve"),
-    isBase ? null : h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { option: o.id, action: "reject" }, on: { click: () => hd.decide(o.id, "rejected") } }, "Reject"));
+    h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { option: o.id, action: "approve" }, on: { click: () => hd.decide(o.id, "approved") } }, icon("check"), isBase ? "Accept the risk" : ["Approve", hidden(` option ${o.letter}`)]),
+    isBase ? null : h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { option: o.id, action: "reject" }, on: { click: () => hd.decide(o.id, "rejected") } }, "Reject", hidden(` option ${o.letter}`)));
   return h("li", { class: "option", dataset: { option: o.id, recommended: String(!!o.recommended), state } },
     h("span", { class: "option-letter", "aria-hidden": "true" }, o.letter),
     h("div", {}, h("p", { class: "option-title" }, isBase ? "Do nothing" : `Option ${o.letter}: ${o.title}`), o.recommended ? figs.prepend(h("span", { class: "vc-tag vc-tag--feature vc-tag--sm rec-tag" }, icon("sparkle"), "Recommended")) || figs : figs),
@@ -239,8 +241,8 @@ function optionRow(run, o, hd) {
 
 function draftRow(d, hd) {
   const status = d.status === "approved" ? h("span", { class: "draft-status" }, icon("check"), " Approved, not sent") : d.status === "rejected" ? h("span", { class: "draft-status" }, "Rejected") : h("span", { class: "draft-actions" },
-    h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { draft: d.action_id, action: "approve" }, on: { click: () => hd.decideDraft(d.action_id, "approved") } }, "Approve"),
-    h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { draft: d.action_id, action: "reject" }, on: { click: () => hd.decideDraft(d.action_id, "rejected") } }, "Reject"));
+    h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { draft: d.action_id, action: "approve" }, on: { click: () => hd.decideDraft(d.action_id, "approved") } }, "Approve", hidden(` the draft to ${d.recipient}`)),
+    h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { draft: d.action_id, action: "reject" }, on: { click: () => hd.decideDraft(d.action_id, "rejected") } }, "Reject", hidden(` the draft to ${d.recipient}`)));
   return h("li", { class: "draft", dataset: { status: d.status } },
     h("div", { class: "draft-head" }, icon(d.kind === "booking" ? "truck" : d.kind === "replan" ? "factory" : "mail"),
       h("div", { class: "draft-what" }, h("p", { class: "draft-to" }, `${d.kind === "booking" ? "Mock booking" : d.kind === "replan" ? "Internal note" : "Email"} to ${d.recipient}`), h("p", { class: "draft-subject" }, d.subject)),
