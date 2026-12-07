@@ -208,10 +208,12 @@ try {
     const t = await open("?guide=0");
     const icons = await t.page.evaluate(() => ({
       brand: [...document.querySelectorAll(".vc-header .brand .vc-icon, .vc-header [class*='brand'] .vc-icon")].map((e) => e.className),
-      boot: [...document.querySelectorAll("#boot .vc-icon")].map((e) => e.className),
+      // The boot screen is gone once the page is ready; its markup is read from index.html below.
+      boot: [],
       site: [...document.querySelectorAll(".vc-byline__icon .vc-icon")].map((e) => e.className),
       drawn: (() => { const e = document.querySelector(".vc-header .vc-icon--globe"); return e ? getComputedStyle(e).getPropertyValue("--_icon").trim().length > 0 || getComputedStyle(e).maskImage !== "none" || getComputedStyle(e).webkitMaskImage !== "none" : false; })()
     }));
+    icons.boot = [...(html.match(/<div id="boot"[\s\S]*?<\/div>\s*<\/div>/) || [""])[0].matchAll(/class="(vc-icon [^"]*)"/g)].map((m) => m[1]);
     check(icons.brand.some((c) => /\bvc-icon--globe\b/.test(c)) && icons.boot.some((c) => /\bvc-icon--globe\b/.test(c)) && icons.site.some((c) => /\bvc-icon--globe\b/.test(c)) && icons.drawn, `the band, the boot screen and the byline show Vici's globe (${icons.brand.join(", ")})`);
     await t.context.close();
     const old = [];

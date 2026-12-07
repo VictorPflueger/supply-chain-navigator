@@ -224,7 +224,6 @@
   .option > :last-child { grid-column: 2; }
   .draft-head { grid-template-columns: auto minmax(0, 1fr); }
   .draft-head > :last-child { grid-column: 2; }
-  .live-entry .ai-notice { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .boot { transition: none; }
