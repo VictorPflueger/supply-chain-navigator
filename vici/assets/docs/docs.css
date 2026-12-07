@@ -1,0 +1,1074 @@
+/* Documentation site styles, layered on dist/vici.css. Not part of the library.
+   The shell (Task 12): the band with Vertex, the four sections, search and the theme; the current section's
+   pages on the left; On this page on the right from 1200 px; the byline in the footer. Below 1024 px the
+   sections and the section's pages move behind the band's menu button, and a strip under the band names the
+   section and the page. */
+
+:root {
+  --doc-header-h: var(--vc-band-height); /* the header is the band; the shell sits under it */
+  --doc-sidebar-w: 15.5rem;
+  --doc-toc-w: 13rem;
+  --doc-article-max: 54rem;
+  /* On wide screens the sidebar, the article and On this page form one centred block this wide,
+     so the text stays beside the navigation instead of drifting to the right. */
+  --doc-page-max: 100rem;
+  --doc-gutter: clamp(1rem, 4vw, 3rem);
+  --vc-scroll-offset: 5.5rem;
+}
+
+/* ---------------------------------------------------------------- shell */
+.doc { background: var(--vc-bg); }
+.doc-header { --vc-header-max: calc(var(--doc-page-max) - 5rem); } /* plus its 2.5rem gutters: the page block's width */
+.doc-header .vc-header__inner { gap: var(--vc-space-3); }
+.doc-brand { gap: 0.55rem; margin-inline-end: var(--vc-space-4); }
+.doc-brand .vc-logo { height: 26px; width: auto; }
+.doc-brand .vc-wordmark { height: 21px; width: auto; color: var(--vc-on-band); }
+
+/* Search in the band: a field-like button on the merlot, its edge the band's hairline. */
+.doc-search-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-control-md);
+  padding: 0 var(--vc-space-3);
+  border: var(--vc-stroke-thin) solid var(--_band-rule);
+  background: transparent;
+  color: var(--vc-on-band-muted);
+  font: inherit;
+  font-size: var(--vc-font-size-sm);
+  cursor: pointer;
+  transition: background-color var(--vc-duration-quick) var(--vc-ease-standard), color var(--vc-duration-quick) var(--vc-ease-standard);
+}
+.doc-search-open:hover { background: var(--vc-band-hover); color: var(--vc-on-band); }
+.doc-search-open > .vc-icon { color: var(--vc-on-band); }
+.doc-search-open__key {
+  margin-inline-start: auto;
+  border: var(--vc-stroke-thin) solid var(--_band-rule);
+  background: transparent;
+  color: var(--vc-on-band-muted);
+}
+@media (min-width: 1024px) { .doc-search-open { min-width: 13rem; } }
+@media (min-width: 1200px) { .doc-search-open { min-width: 20rem; } }
+@media (max-width: 1199px) { .doc-search-open__more { display: none; } }
+@media (max-width: 1023px) { .doc-search-open__key { display: none; } }
+@media (scripting: none) { .doc-search-open { display: none; } }
+
+/* Under the band: the section and the page, where no sidebar says so (below 1024 px, and the 404 page). */
+.doc-here {
+  display: none;
+  padding: var(--vc-space-3) var(--doc-gutter);
+  border-bottom: var(--vc-stroke-thin) solid var(--vc-border-subtle);
+  font-size: var(--vc-font-size-sm);
+}
+.doc--plain .doc-here { display: block; }
+.doc--plain .doc-here ol { max-width: var(--doc-article-max); margin-inline: auto; } /* in line with the article */
+
+.doc-shell {
+  display: grid;
+  grid-template-columns: var(--doc-sidebar-w) minmax(0, 1fr);
+  min-height: calc(100dvh - var(--doc-header-h));
+  max-width: var(--doc-page-max);
+  margin-inline: auto;
+}
+.doc-sidebar {
+  position: sticky;
+  top: var(--doc-header-h);
+  height: calc(100dvh - var(--doc-header-h));
+  padding: var(--vc-space-8) var(--vc-space-4) var(--vc-space-10) var(--vc-space-5);
+  overflow-y: auto;
+  border-right: var(--vc-stroke-thin) solid var(--vc-border-subtle);
+  scrollbar-width: thin;
+  scrollbar-color: var(--vc-border-strong) transparent;
+}
+.doc-sidebar-toggle-anchor { display: none; }
+.doc-scrim { display: none; }
+.doc-pages { gap: 0; } /* the section's name over its ink rule, its pages straight under it */
+/* The four sections as square cells, the current one filled with ink: shown in the phone's menu only, where the
+   band has no room for them. */
+.doc-sections { display: none; }
+.doc-sections ul {
+  display: grid;
+  list-style: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 var(--vc-space-8);
+  padding: 0;
+  border: var(--vc-stroke-thin) solid var(--vc-border);
+}
+.doc-sections li { margin: 0; }
+.doc-sections li:nth-child(odd) a { border-inline-end: var(--vc-stroke-thin) solid var(--vc-border); }
+.doc-sections li:nth-child(-n + 2) a { border-bottom: var(--vc-stroke-thin) solid var(--vc-border); }
+.doc-sections a {
+  display: flex;
+  align-items: center;
+  min-height: var(--vc-control-md);
+  padding: var(--vc-space-2) var(--vc-space-3);
+  color: var(--vc-text);
+  font-weight: var(--vc-weight-semibold);
+  text-decoration: none;
+}
+.doc-sections a:hover { background: var(--vc-surface-hover); text-decoration: none; }
+.doc-sections a[aria-current='true'] { background: var(--vc-accent); color: var(--vc-on-accent); }
+.doc-sections a:focus-visible { outline-offset: calc(-1 * var(--vc-stroke-focus)); }
+
+.doc-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: center;
+  gap: var(--vc-space-10);
+  padding: var(--vc-space-10) var(--doc-gutter) var(--vc-space-16);
+  min-width: 0;
+}
+.doc-main:focus { outline: none; }
+.doc-article {
+  width: 100%;
+  max-width: var(--doc-article-max);
+  margin-inline: auto;
+  min-width: 0;
+}
+.doc--wide { --doc-article-max: 62rem; }
+/* Running text keeps a measure of about 68 characters, inside an article that is wider for its tables and demos. */
+.doc-article > :is(p, ul, ol:not([class]), dl, blockquote) { max-width: 68ch; }
+/* Code in the docs wraps rather than scroll, so a long command or address shows whole; Copy still copies it as written. */
+.doc-article .vc-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* From 1200 px the article and On this page sit side by side as one group, centred in the main column
+   (.doc-main's justify-content). The article's column stops at its reading width, so extra space goes around
+   the group, never between the sidebar and the text. */
+@media (min-width: 1200px) {
+  .doc-main:has(.doc-toc) { grid-template-columns: minmax(0, var(--doc-article-max)) var(--doc-toc-w); }
+  .doc-main:has(.doc-toc) .doc-article { margin-inline: 0; }
+}
+/* Once the page block is at its full width, pages without On this page keep the same left edge. */
+@media (min-width: 100rem) {
+  .doc-main { grid-template-columns: minmax(0, var(--doc-article-max)) var(--doc-toc-w); }
+  .doc-main .doc-article { margin-inline: 0; }
+}
+@media (max-width: 1023px) {
+  .doc-header__nav { display: none; }
+  .doc-here { display: block; }
+  .doc-shell { grid-template-columns: minmax(0, 1fr); }
+  .doc-sidebar-toggle-anchor { display: inline-flex; }
+  .doc-sidebar {
+    position: fixed;
+    top: var(--doc-header-h);
+    left: 0;
+    bottom: 0;
+    z-index: var(--vc-z-overlay);
+    width: min(20rem, 88vw);
+    height: auto;
+    padding: var(--vc-space-5) var(--vc-space-4) var(--vc-space-10);
+    border-right: var(--vc-stroke-thin) solid var(--vc-border);
+    background: var(--vc-bg);
+    box-shadow: var(--vc-shadow-xl);
+    translate: -105% 0;
+    visibility: hidden;
+    transition: translate var(--vc-duration-slow) var(--vc-ease-enter), visibility 0s linear var(--vc-duration-slow);
+  }
+  .doc[data-sidebar-open] .doc-sidebar {
+    translate: 0 0;
+    visibility: visible;
+    transition: translate var(--vc-duration-slow) var(--vc-ease-enter), visibility 0s;
+  }
+  .doc-sections { display: block; }
+  .doc[data-sidebar-open] .doc-scrim {
+    display: block;
+    position: fixed;
+    inset: var(--doc-header-h) 0 0 0;
+    z-index: calc(var(--vc-z-overlay) - 1);
+    background: color-mix(in oklab, var(--vc-scrim) 40%, transparent);
+  }
+  .doc-main { padding-top: var(--vc-space-8); }
+}
+
+/* The home, changelog and 404 pages have no list of pages: one centred column, the sections in the band. */
+.doc--home .doc-shell,
+.doc--plain .doc-shell { grid-template-columns: minmax(0, 1fr); }
+.doc--home { --doc-article-max: 62rem; }
+@media (min-width: 1024px) {
+  .doc--home .doc-sidebar,
+  .doc--plain .doc-sidebar { display: none; }
+}
+
+/* ----------------------------------------------------------- typography */
+.doc-article > h1,
+.doc-hero h1 {
+  margin-bottom: var(--vc-space-4);
+}
+.doc-hero { margin-bottom: var(--vc-space-10); }
+.doc-hero .vc-lead { max-width: 68ch; margin: 0; }
+.doc-article > h2 {
+  margin-top: var(--vc-space-16);
+  padding-top: var(--vc-space-6);
+  border-top: 1px solid var(--vc-border-subtle);
+  font-size: var(--vc-font-size-3xl);
+}
+.doc-article > h2:first-child,
+.doc-hero + h2 { margin-top: var(--vc-space-8); }
+.doc-article > h3 {
+  margin-top: var(--vc-space-10);
+  font-size: var(--vc-font-size-xl);
+  font-family: var(--vc-font-text);
+  font-weight: var(--vc-weight-semibold);
+  letter-spacing: -0.005em;
+}
+.doc-article > h4 { margin-top: var(--vc-space-6); font-size: var(--vc-font-size-md); }
+.doc-article > p,
+.doc-article > ul,
+.doc-article > ol,
+.doc-section > p { max-width: 68ch; }
+.doc-article p { line-height: var(--vc-leading-relaxed); }
+.doc-article > p code,
+.doc-article li code { font-size: max(0.86em, var(--vc-font-size-xs)); }
+.doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-2);
+  margin: var(--vc-space-4) 0 0;
+}
+
+/* Getting started's steps: an ink rule over them, then a row each between hairlines: its number and name, what to do. */
+.doc-article > .doc-steps {
+  max-width: none;
+  margin: 0 0 var(--vc-space-12);
+  padding: 0;
+  list-style: none;
+  counter-reset: doc-step;
+  border-top: var(--vc-exhibit-rule) solid var(--vc-text);
+}
+.doc-steps > li {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: var(--vc-space-1) var(--vc-space-6);
+  margin: 0;
+  padding: var(--vc-space-4) 0;
+  border-bottom: var(--vc-stroke-thin) solid var(--vc-border-subtle);
+  counter-increment: doc-step;
+}
+.doc-steps :is(h2, h3) {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vc-space-3);
+  margin: 0;
+  font-size: var(--vc-font-size-xl);
+}
+.doc-steps :is(h2, h3)::before {
+  content: counter(doc-step);
+  min-width: 1ch;
+  color: var(--vc-text-subtle);
+  font-family: var(--vc-font-text);
+  font-size: var(--vc-font-size-md);
+  font-variant-numeric: tabular-nums;
+}
+.doc-steps p { margin: 0; max-width: 68ch; }
+@media (max-width: 40rem) { .doc-steps > li { grid-template-columns: minmax(0, 1fr); } }
+/* Steps that carry code (Move from 1.x): the name over what to do, so a command keeps the column's whole width. */
+.doc-steps--stacked > li { grid-template-columns: minmax(0, 1fr); row-gap: var(--vc-space-3); }
+.doc-steps--stacked .vc-code { margin-bottom: 0; }
+
+/* ---------------------------------------------------------------- demos */
+.doc-demo {
+  margin: var(--vc-space-5) 0 var(--vc-space-8);
+  border: 1px solid var(--vc-border-subtle);
+  background: var(--vc-surface);
+  overflow: hidden;
+}
+.doc-demo__preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vc-space-4);
+  padding: var(--vc-space-8) var(--vc-space-6);
+  background-color: var(--vc-surface);
+  color: var(--vc-text);
+}
+.doc-demo__preview[data-theme] { background-color: var(--vc-bg); }
+.doc-demo--stack .doc-demo__preview { flex-direction: column; align-items: stretch; }
+.doc-demo--start .doc-demo__preview { align-items: flex-start; }
+.doc-demo--center .doc-demo__preview { justify-content: center; }
+.doc-demo--block .doc-demo__preview { display: block; }
+.doc-demo--tall .doc-demo__preview { min-height: 22rem; }
+/* room above and below for tooltips, which the frame would otherwise clip */
+.doc-demo--roomy .doc-demo__preview { padding-block: calc(var(--vc-space-8) * 2); }
+.doc-demo--plain .doc-demo__preview { background-image: none; }
+.doc-demo--flush .doc-demo__preview { padding: 0; display: block; }
+.doc-demo--narrow .doc-demo__preview > * { max-width: 26rem; }
+.doc-demo__split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.doc-demo__split > .doc-demo__preview + .doc-demo__preview { border-left: 1px solid var(--vc-border-subtle); }
+@media (max-width: 767px) {
+  .doc-demo__split { grid-template-columns: minmax(0, 1fr); }
+  .doc-demo__split > .doc-demo__preview + .doc-demo__preview { border-left: 0; border-top: 1px solid var(--vc-border-subtle); }
+  .doc-demo__preview { padding: var(--vc-space-6) var(--vc-space-4); }
+}
+.doc-demo__code {
+  position: relative;
+  border-top: 1px solid var(--vc-border-subtle);
+  background: var(--vc-bg-sunken);
+}
+.doc-demo__code summary {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--vc-space-4);
+  color: var(--vc-text-muted);
+  font-size: var(--vc-font-size-xs);
+  font-weight: var(--vc-weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+.doc-demo__code summary::-webkit-details-marker { display: none; }
+.doc-demo__code summary::before {
+  content: '';
+  width: 0.9rem;
+  height: 0.9rem;
+  background: currentColor;
+  mask: var(--vc-svg-chevron-right) center / contain no-repeat;
+  transition: rotate var(--vc-duration-base) var(--vc-ease-standard);
+}
+.doc-demo__code details[open] summary::before { rotate: 90deg; }
+.doc-demo__code summary:hover { color: var(--vc-text); }
+.doc-demo__code summary:focus-visible { outline-offset: -2px; }
+.doc-demo__code pre {
+  max-height: 28rem;
+  margin: 0;
+  padding: var(--vc-space-1) var(--vc-space-5) var(--vc-space-5);
+  border: 0;
+  background: transparent;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+.doc-demo__copy {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.5rem;
+}
+.doc-demo__copy[data-vc-copied='true'],
+.doc-copy[data-vc-copied='true'] { color: var(--vc-success-text); }
+
+/* Component pages lead with their code (D8): the classes it uses and Copy in a bar, the code unfolded under it, and
+   what it renders below, so a reader who searched for a class lands on the markup to copy. */
+.doc-demo--code-first .doc-demo__code { border-top: 0; border-bottom: 1px solid var(--vc-border-subtle); }
+.doc-demo__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vc-space-3);
+  min-height: 2.75rem;
+  padding: var(--vc-space-1) var(--vc-space-2) var(--vc-space-1) var(--vc-space-4);
+  border-bottom: 1px solid var(--vc-border-subtle);
+}
+.doc-demo__classes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--vc-space-1) var(--vc-space-3);
+  margin: 0;
+  font-size: var(--vc-font-size-xs);
+}
+.doc-demo__label { color: var(--vc-text-muted); font-weight: var(--vc-weight-semibold); }
+.doc-demo__classes code { padding: 0; border: 0; background: none; color: var(--vc-text); font-size: var(--vc-font-size-xs); }
+.doc-demo--code-first .doc-demo__copy { position: static; flex: none; }
+.doc-demo--code-first .doc-demo__code pre { max-height: 20rem; padding-top: var(--vc-space-4); }
+
+/* The starters' exhibit (home, Getting started): Copy closes each row; without a script it can't copy, so it goes.
+   On a phone each row is a block: the name and Copy on one line, then what it is for, then the guide it opens with. */
+.doc-starters .doc-starters__copy { width: 1%; text-align: end; white-space: nowrap; }
+.doc-starters__label { display: none; }
+@media (scripting: none) { .doc-starters .doc-copy { display: none; } }
+@media (max-width: 40rem) {
+  .doc-starters table,
+  .doc-starters tbody { display: block; min-width: 0; }
+  .doc-starters thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .doc-starters tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--vc-space-1) var(--vc-space-4);
+    padding: var(--vc-space-3) var(--vc-space-3);
+    border-bottom: var(--vc-stroke-thin) solid var(--vc-border-subtle);
+  }
+  .doc-starters tbody tr.is-point { background: var(--vc-highlight); }
+  .doc-starters tbody :is(th, td) { display: block; padding: 0; border: 0; }
+  .doc-starters tbody td:not(.doc-starters__copy) { grid-column: 1 / -1; }
+  .doc-starters tbody td:nth-child(3) { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+  .doc-starters .doc-starters__copy { grid-row: 1; grid-column: 2; width: auto; }
+  .doc-starters__label { display: inline; }
+}
+
+/* The agent brief on Build a prototype: the file with its two actions, then its text, folded. */
+.doc-brief {
+  margin: var(--vc-space-5) 0 var(--vc-space-8);
+  border: 1px solid var(--vc-border-subtle);
+  background: var(--vc-surface);
+  overflow: hidden;
+}
+.doc-brief__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vc-space-3);
+  padding: var(--vc-space-3) var(--vc-space-3) var(--vc-space-3) var(--vc-space-4);
+}
+.doc-brief__file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  font-family: var(--vc-font-mono);
+  font-size: var(--vc-font-size-sm);
+}
+.doc-brief__file .vc-icon { color: var(--vc-text-muted); }
+.doc-brief__text pre {
+  max-height: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tk-tag { color: var(--vc-accent-text); font-weight: 600; }
+.tk-attr { color: var(--vc-info-text); }
+.tk-str { color: var(--vc-success-text); }
+.tk-punct { color: var(--vc-text-subtle); }
+.tk-comment { color: var(--vc-text-subtle); font-style: italic; }
+
+/* code blocks in prose */
+.doc-article > pre,
+.doc-code pre { font-size: 0.8125rem; }
+/* tables directly in prose (widgets, references) need the same breathing room as demos */
+.doc-article > .vc-table-wrap,
+.doc-article > .vc-grid,
+.doc-article > .vc-stack { margin-block: var(--vc-space-5) var(--vc-space-6); }
+
+/* ---------------------------------------------------------- swatches */
+.doc-family { margin: 0 0 var(--vc-space-6); }
+.doc-family__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--vc-space-1) var(--vc-space-3);
+  margin-bottom: var(--vc-space-2);
+}
+.doc-family__name { margin: 0 !important; font-size: var(--vc-font-size-md) !important; }
+.doc-family__role { margin: 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+.doc-family__sub {
+  margin: var(--vc-space-3) 0 var(--vc-space-2) !important;
+  color: var(--vc-text-muted);
+  font-size: var(--vc-font-size-xs);
+}
+.doc-family__ramp {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--vc-border-subtle);
+}
+.doc-swatch {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 4.75rem;
+  padding: var(--vc-space-2) calc(var(--vc-space-1) + var(--vc-space-hair));
+  border: 0;
+  background: var(--sw);
+  font: inherit;
+  text-align: start;
+  cursor: copy;
+}
+.doc-swatch__step { font-size: var(--vc-font-size-xs); font-weight: var(--vc-weight-semibold); }
+/* the value without its #, so an 11-step ramp keeps it on one line in the text column; Copy gives the # too */
+.doc-swatch__hex { font-family: var(--vc-font-mono); font-size: var(--vc-font-size-xs); white-space: nowrap; }
+.doc-swatch:focus-visible { outline-offset: -3px; }
+@media (max-width: 767px) {
+  .doc-family__ramp { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .doc-swatch { min-height: 3.75rem; }
+}
+
+/* A colour beside its value: a square with a hairline, so a pale colour still shows its edge. */
+.doc-chip-swatch {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-inline-end: var(--vc-space-2);
+  vertical-align: -0.2em;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px var(--vc-border-strong);
+}
+.doc-token-table code { font-size: var(--vc-font-size-xs); white-space: nowrap; }
+.doc-article .vc-table :is(th, td):first-child code { white-space: nowrap; } /* file and token names stay whole */
+.doc-token-table td { white-space: nowrap; }
+.doc-token-table td:nth-child(2):not(:last-child) { white-space: normal; }
+.doc-token-table td:nth-child(2) code { white-space: normal; } /* long values such as font stacks wrap */
+.doc-token-table td.doc-wrap { white-space: normal; min-width: 10rem; }
+
+.doc-tone-sample,
+.doc-tone-solid,
+.doc-contrast-sample {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid transparent;
+  font-size: var(--vc-font-size-xs);
+  font-weight: var(--vc-weight-semibold);
+  white-space: nowrap;
+}
+.doc-tone-solid { margin-inline-start: var(--vc-space-1); }
+.doc-contrast-sample { min-width: 2.4rem; justify-content: center; font-size: var(--vc-font-size-sm); }
+
+.doc-data-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--vc-space-4);
+  margin: var(--vc-space-4) 0 var(--vc-space-6);
+}
+.doc-data-grid__title { margin: 0 0 var(--vc-space-3) !important; font-family: var(--vc-font-text); font-size: var(--vc-font-size-sm) !important; font-weight: var(--vc-weight-semibold); letter-spacing: 0; }
+.doc-data-grid > div { padding: var(--vc-space-4); border: 1px solid var(--vc-border-subtle); }
+.doc-dark-panel { background: var(--vc-bg); color: var(--vc-text); }
+@media (max-width: 767px) { .doc-data-grid { grid-template-columns: minmax(0, 1fr); } }
+.doc-data-strip { display: flex; gap: 4px; }
+/* cells shrink together so a whole ramp always stays on one row */
+.doc-data-cell {
+  display: grid;
+  place-items: center;
+  flex: 0 1 2.5rem;
+  min-width: 0;
+  aspect-ratio: 1;
+  background: var(--sw);
+  font-size: var(--vc-font-size-xs);
+  font-weight: var(--vc-weight-bold);
+}
+
+/* ------------------------------------------------------- scales & specimens */
+.doc-type-scale { border-top: 1px solid var(--vc-border-subtle); }
+.doc-type-row {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--vc-space-4);
+  padding: var(--vc-space-4) 0;
+  border-bottom: 1px solid var(--vc-border-subtle);
+}
+.doc-type-meta { display: grid; gap: 2px; font-size: var(--vc-font-size-xs); color: var(--vc-text-muted); }
+.doc-type-meta code { font-size: var(--vc-font-size-xs); justify-self: start; }
+.doc-type-sample { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .doc-type-row { grid-template-columns: minmax(0, 1fr); gap: var(--vc-space-1); } .doc-type-sample { white-space: normal; } }
+
+.doc-scale { display: grid; gap: var(--vc-space-2); }
+.doc-scale__row {
+  display: grid;
+  grid-template-columns: 8.5rem 3.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--vc-space-3);
+  font-size: var(--vc-font-size-sm);
+}
+.doc-scale__row code { font-size: var(--vc-font-size-xs); justify-self: start; }
+.doc-scale__bar { height: 0.85rem; background: var(--vc-data-rest); min-width: 1px; max-width: 100%; }
+
+.doc-shadow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--vc-space-6);
+  margin: var(--vc-space-4) 0 var(--vc-space-6);
+}
+.doc-shadow { display: grid; place-items: end start; height: 6.5rem; padding: var(--vc-space-3); background: var(--vc-surface-raised); }
+.doc-shadow code { font-size: var(--vc-font-size-xs); }
+
+/* Form: each rule of the rules table drawn at its weight and in its colour */
+.doc-rule { display: block; width: 5rem; margin-block: 0.6em; }
+
+/* Colour: the base colour as a panel of the band's merlot, its value in the band's words */
+.doc-base-colour {
+  display: grid;
+  align-content: end;
+  min-height: 13rem;
+  padding: var(--vc-space-6);
+  background: var(--vc-band);
+  color: var(--vc-on-band);
+}
+.doc-base-colour > * { margin: 0; }
+.doc-base-colour .vc-caption,
+.doc-base-colour__values { color: var(--vc-on-band-muted); }
+.doc-base-colour .vc-h2 { color: var(--vc-on-band); }
+.doc-base-colour__values { margin-top: var(--vc-space-2) !important; font-size: var(--vc-font-size-sm); }
+
+/* Typography: the three faces as rows between hairlines, a sample in each face beside what it sets */
+.doc-faces { margin: var(--vc-space-4) 0 var(--vc-space-6); border-top: 1px solid var(--vc-border-subtle); }
+.doc-face {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--vc-space-6);
+  padding: var(--vc-space-5) 0;
+  border-bottom: 1px solid var(--vc-border-subtle);
+}
+.doc-face__sample { margin: 0; font-size: 2.5rem; line-height: 1; white-space: nowrap; }
+.doc-face__about > * { margin: 0; }
+.doc-face__about > * + * { margin-top: var(--vc-space-2); }
+.doc-face__name { font-size: var(--vc-font-size-xl) !important; }
+.doc-face__axes { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+@media (max-width: 767px) { .doc-face { grid-template-columns: minmax(0, 1fr); gap: var(--vc-space-3); } }
+
+.doc-ease-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); /* four curves: 2 × 2 in the text column */
+  gap: var(--vc-space-4);
+  margin: var(--vc-space-5) 0;
+}
+.doc-ease {
+  display: grid;
+  gap: var(--vc-space-1);
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border-subtle);
+  background: var(--vc-surface);
+  font-size: var(--vc-font-size-xs);
+  color: var(--vc-text-muted);
+}
+.doc-ease code { font-size: var(--vc-font-size-xs); justify-self: start; }
+.doc-ease__track { position: relative; height: 1.5rem; margin-bottom: var(--vc-space-2); border-bottom: 2px dotted var(--vc-border); }
+.doc-ease__dot {
+  position: absolute;
+  left: 0;
+  top: 0.15rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  background: var(--vc-accent);
+  transition-property: left;
+  transition-duration: 900ms;
+}
+.doc-ease-grid[data-playing] .doc-ease__dot { left: calc(100% - 1.15rem); }
+
+.doc-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--vc-space-2);
+  margin: var(--vc-space-4) 0 var(--vc-space-6);
+}
+.doc-icon {
+  display: grid;
+  justify-items: center;
+  gap: var(--vc-space-2);
+  padding: var(--vc-space-4) var(--vc-space-2) var(--vc-space-3);
+  border: 1px solid var(--vc-border-subtle);
+  background: var(--vc-surface);
+  color: var(--vc-text);
+  font: inherit;
+  cursor: copy;
+  transition: background-color var(--vc-duration-quick) var(--vc-ease-standard), border-color var(--vc-duration-quick) var(--vc-ease-standard);
+}
+.doc-icon:hover { background: var(--vc-surface-hover); border-color: var(--vc-border); }
+.doc-icon > .vc-icon { --vc-icon-size: 1.5rem; }
+.doc-icon > span:last-child { font-family: var(--vc-font-mono); font-size: var(--vc-font-size-xs); color: var(--vc-text-muted); }
+
+/* --------------------------------------------------------------- do/don't */
+.doc-dos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--vc-space-4);
+  margin: var(--vc-space-5) 0 var(--vc-space-8);
+}
+@media (max-width: 767px) { .doc-dos { grid-template-columns: minmax(0, 1fr); } }
+.doc-do,
+.doc-dont {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vc-space-3);
+  padding: var(--vc-space-5);
+  border: 1px solid var(--vc-border-subtle);
+  border-top: 3px solid var(--vc-success-solid);
+  background: var(--vc-surface);
+}
+.doc-dont { border-top-color: var(--vc-danger-solid); }
+.doc-do > *,
+.doc-dont > * { margin: 0; }
+.doc-do__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  font-size: var(--vc-font-size-sm);
+  font-weight: var(--vc-weight-semibold);
+  color: var(--vc-success-text);
+}
+.doc-dont .doc-do__label { color: var(--vc-danger-text); }
+.doc-do__stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vc-space-3);
+  min-height: 7rem;
+  padding: var(--vc-space-4);
+  background: var(--vc-bg-subtle);
+}
+.doc-do p,
+.doc-dont p { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+
+/* ------------------------------------------------------------ pager & toc */
+/* Previous and next: two rows under an ink rule, the direction quiet, the page's name in ink. */
+.doc-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--vc-space-6);
+  margin-top: var(--vc-space-16);
+  padding-top: var(--vc-space-4);
+  border-top: var(--vc-exhibit-rule) solid var(--vc-text);
+}
+.doc-pager__link {
+  display: grid;
+  gap: var(--vc-space-1);
+  padding-block: var(--vc-space-2);
+  color: var(--vc-text);
+  font-weight: var(--vc-weight-semibold);
+  text-decoration: none;
+}
+.doc-pager__link:hover { color: var(--vc-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.doc-pager__dir { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); font-weight: var(--vc-weight-regular); }
+.doc-pager__link--next { text-align: end; }
+
+/* On this page: the page's sections on a hairline rail; the one in view carries the rose mark on the rail, as
+   the band marks the current section. */
+.doc-toc {
+  display: none;
+  position: sticky;
+  top: calc(var(--doc-header-h) + var(--vc-space-8));
+  align-self: start;
+  max-height: calc(100dvh - var(--doc-header-h) - 4rem);
+  overflow-y: auto;
+  font-size: var(--vc-font-size-sm);
+  scrollbar-width: thin;
+}
+@media (min-width: 1200px) { .doc-toc { display: block; } }
+.doc-toc .vc-sidenav__title { margin-bottom: var(--vc-space-3); padding-inline: 0; font-size: var(--vc-font-size-md); }
+.doc-toc ul { margin: 0; padding: 0; list-style: none; border-inline-start: var(--vc-stroke-thin) solid var(--vc-border); }
+.doc-toc li + li { margin-top: 0; }
+.doc-toc a {
+  position: relative;
+  display: block;
+  padding: 0.3rem 0 0.3rem var(--vc-space-4);
+  color: var(--vc-text-muted);
+  line-height: var(--vc-leading-snug);
+  text-decoration: none;
+}
+.doc-toc a:hover { color: var(--vc-text); }
+.doc-toc a[aria-current='true'] { color: var(--vc-text); font-weight: var(--vc-weight-semibold); }
+.doc-toc a[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--vc-stroke-thin));
+  width: var(--vc-tracker-mark);
+  background: var(--vc-marker);
+}
+
+/* A section reached from search or a link: its heading or row carries the highlighter, as the current row does. */
+.doc-article :is(h2, h3):target { background: var(--vc-highlight); background-clip: content-box; }
+.doc-article tr:target { background: var(--vc-highlight); }
+
+.doc-footer { padding-block: var(--vc-space-6); }
+.doc-footer .vc-container--wide { --_max: calc(var(--doc-page-max) - 5rem); }
+.doc-footer .vc-footer__bottom { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* ---------------------------------------------------------------- search */
+/* A dialog near the top of the window: the field, a status line, then the results as rows between hairlines,
+   the current one under the highlighter. On a phone it takes the whole width. */
+.doc-search {
+  --vc-dialog-width: 40rem;
+  margin-top: 10vh;
+  max-height: min(80vh, 44rem);
+}
+.doc-search__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vc-space-4);
+  padding: var(--vc-space-3) var(--vc-space-3) 0 var(--vc-space-5);
+}
+.doc-search__label { font-weight: var(--vc-weight-semibold); }
+.doc-search__field {
+  position: relative;
+  margin: var(--vc-space-2) var(--vc-space-5) 0;
+}
+.doc-search__field > .vc-icon {
+  position: absolute;
+  inset-inline-start: var(--vc-space-3);
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--vc-text-muted);
+  pointer-events: none;
+}
+.doc-search__field > .vc-input { padding-inline-start: calc(var(--vc-space-3) * 2 + 1.25rem); font-size: var(--vc-font-size-md); }
+.doc-search__status {
+  margin: 0;
+  padding: var(--vc-space-3) var(--vc-space-5) var(--vc-space-2);
+  color: var(--vc-text-muted);
+  font-size: var(--vc-font-size-sm);
+}
+.doc-search__results {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 var(--vc-space-2);
+  overflow-y: auto;
+  list-style: none;
+  border-top: var(--vc-stroke-thin) solid var(--vc-border-subtle);
+}
+.doc-search__results:empty { display: none; }
+.doc-search__result { margin: 0; border-bottom: var(--vc-stroke-thin) solid var(--vc-border-subtle); }
+.doc-search__result > a {
+  display: grid;
+  gap: 2px;
+  padding: var(--vc-space-2) var(--vc-space-5);
+  color: var(--vc-text);
+  text-decoration: none;
+}
+.doc-search__result > a:hover { background: var(--vc-surface-hover); text-decoration: none; }
+.doc-search__result[aria-selected='true'] > a { background: var(--vc-highlight); }
+.doc-search__name { font-weight: var(--vc-weight-semibold); overflow-wrap: anywhere; }
+code.doc-search__name { display: inline; padding: 0; border: 0; background: none; font-size: var(--vc-font-size-sm); }
+.doc-search__where {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  color: var(--vc-text-muted);
+  font-size: var(--vc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+.doc-search__result[aria-selected='true'] .doc-search__where { color: var(--vc-text); }
+.doc-search__swatch {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px var(--vc-border-strong);
+}
+.doc-search__none {
+  margin: 0;
+  padding: 0 var(--vc-space-5) var(--vc-space-5);
+  font-size: var(--vc-font-size-sm);
+}
+@media (max-width: 599px) {
+  .doc-search {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- 404 */
+.doc-404__search { margin: var(--vc-space-8) 0 var(--vc-space-10); }
+.doc-404__sections ul {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--vc-exhibit-rule) solid var(--vc-text);
+}
+.doc-404__sections li {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: var(--vc-space-3) 0;
+  border-bottom: var(--vc-stroke-thin) solid var(--vc-border-subtle);
+}
+.doc-404__sections li > a { font-weight: var(--vc-weight-semibold); justify-self: start; }
+.doc-404__sections li > span { color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+.doc-404__sections h2 { font-size: var(--vc-font-size-xl); }
+
+/* ---------------------------------------------------------------- A–Z */
+.doc-classes { table-layout: fixed; }
+.doc-classes th:first-child { width: 55%; }
+
+/* ---------------------------------------------------------------- home */
+/* The home page is an exhibit page in the article's wide column: the claim with its marked words, the lede and two
+   actions, then the starters and the parts as numbered exhibits. */
+.doc-home-cover { padding-block: 0 var(--vc-space-4); }
+/* The starters follow the cover closely, so Exhibit 1's point is in view on a projector's 1280 × 720. */
+.doc-home-cover + h2 { margin-top: var(--vc-space-8); }
+.doc-home-cover .vc-claim { margin: 0 0 var(--vc-space-5); }
+/* 60ch of Source Sans 3's wide zero is about 72 characters of running text, inside DESIGN.md's 75 */
+.doc-home-cover .vc-lead { max-width: 60ch; margin: 0; }
+.doc-home-actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-3); margin: var(--vc-space-6) 0 0; }
+.doc-article > .vc-exhibit { margin-block: var(--vc-space-6) var(--vc-space-4); }
+/* Classes A–Z: a letter strip of 40 px targets under the lead; names as text, not chips, a block's own row in ink
+   and its modifiers and parts set in under it, the block's name greyed. */
+.doc-letters { display: flex; flex-wrap: wrap; gap: var(--vc-space-1); margin-top: var(--vc-space-5); }
+.doc-letters a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--vc-border-subtle);
+  color: var(--vc-text);
+  font-weight: var(--vc-weight-semibold);
+  text-decoration: none;
+}
+.doc-letters a:hover { background: var(--vc-surface-hover); }
+.doc-classes th code { padding: 0; border: 0; background: none; color: var(--vc-text); }
+.doc-classes tr:not(.doc-classes__block) th code { padding-inline-start: var(--vc-space-4); }
+.doc-classes__block th code { font-weight: var(--vc-weight-semibold); }
+.doc-classes__root { color: var(--vc-text-muted); }
+
+/* class names in a table cell read as a list of names, without a chip around each */
+.doc-parts td code { display: inline; padding: 0; border: 0; background: none; }
+/* On a phone each family is a block, as in the starters' exhibit: its name and count on one line, its classes under them. */
+@media (max-width: 40rem) {
+  .doc-parts table,
+  .doc-parts :is(tbody, tfoot) { display: block; min-width: 0; }
+  .doc-parts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .doc-parts :is(tbody, tfoot) tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--vc-space-1) var(--vc-space-4);
+    padding: var(--vc-space-3);
+    border-bottom: var(--vc-stroke-thin) solid var(--vc-border-subtle);
+  }
+  .doc-parts tbody tr.is-point { background: var(--vc-highlight); }
+  .doc-parts :is(tbody, tfoot) :is(th, td) { display: block; padding: 0; border: 0; }
+  .doc-parts :is(tbody, tfoot) td:not(.vc-num) { grid-row: 2; grid-column: 1 / -1; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+  .doc-parts :is(tbody, tfoot) td.vc-num { grid-row: 1; grid-column: 2; }
+}
+
+/* Layout's 12-column demo: each child a grey cell naming its span */
+.doc-span-grid { --vc-grid-gap: var(--vc-space-2); }
+.doc-span-grid > * { padding: var(--vc-space-2); background: var(--vc-bg-subtle); border: 1px solid var(--vc-border-subtle); font-variant-numeric: tabular-nums; text-align: center; }
+
+/* ---------------------------------------------------------------- changelog */
+/* Its entries are paragraphs in a list: a little air between them. */
+.doc--plain .doc-article > ul > li + li { margin-top: var(--vc-space-3); }
+
+/* ---------------------------------------------------------------- brand */
+/* The marks on the grounds they are drawn for: a plate of figures between hairlines. Each figure is a ground in a
+   fixed colour, because the marks keep their colours in either theme, and under it, on the page, the variant's name
+   and its file. Paper is white, the band merlot, the grey the light theme's subtle ground. */
+.doc-plates {
+  --_cols: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--_cols), minmax(0, 1fr));
+  gap: 1px;
+  margin: var(--vc-space-5) 0 var(--vc-space-8);
+  border: 1px solid var(--vc-border-subtle);
+  background: var(--vc-border-subtle);
+}
+.doc-plates--3 { --_cols: 3; }
+.doc-plates--4 { --_cols: 4; }
+@media (max-width: 1023px) { .doc-plates--4 { --_cols: 2; } }
+@media (max-width: 767px) { .doc-plates:not(.doc-plates--4) { --_cols: 1; } }
+.doc-plate {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  margin: 0;
+  background: var(--vc-bg);
+}
+.doc-plate__ground {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vc-space-6);
+  min-height: 12rem;
+  padding: var(--vc-space-8) var(--vc-space-6);
+  background: var(--vc-neutral-0);
+}
+.doc-plate--band .doc-plate__ground { background: var(--vc-band); }
+.doc-plate--grey .doc-plate__ground { background: var(--vc-neutral-50); }
+.doc-plate__ground img { width: auto; max-width: 100%; height: 7.5rem; }
+.doc-plate--lockup .doc-plate__ground img { height: 4.5rem; }
+.doc-plate--stacked .doc-plate__ground img { height: 7rem; }
+.doc-plate--wordmark .doc-plate__ground img { height: 4rem; }
+.doc-plate--sizes .doc-plate__ground { align-items: flex-end; }
+.doc-plate--sizes .doc-plate__ground img { height: auto; }
+.doc-plates--4 .doc-plate__ground { min-height: 9rem; padding: var(--vc-space-6) var(--vc-space-4); }
+.doc-plates--4 .doc-plate__ground img { height: 5.5rem; }
+@media (max-width: 479px) {
+  .doc-plate__ground { min-height: 9rem; padding: var(--vc-space-6) var(--vc-space-4); }
+  .doc-plate__ground img { height: 6rem; }
+  .doc-plates--4 .doc-plate__ground { min-height: 7rem; padding: var(--vc-space-4) var(--vc-space-2); }
+  .doc-plates--4 .doc-plate__ground img { height: 4rem; }
+}
+/* The caption: the variant in ink, its file quieter beside it; on a narrow figure the file goes under the name. */
+.doc-plate figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--vc-space-3);
+  margin: 0;
+  padding: var(--vc-space-2) var(--vc-space-3);
+  border-top: 1px solid var(--vc-border-subtle);
+  color: var(--vc-text);
+  font-size: var(--vc-font-size-sm);
+  line-height: var(--vc-leading-snug);
+}
+.doc-plate figcaption code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vc-text-muted);
+  font-size: var(--vc-font-size-xs);
+}
+/* Monogram tiles at the sizes they are seen at: a table on a light sheet in either theme, like the plates' paper. */
+.doc-sizes td { vertical-align: bottom; }
+.doc-sizes img { display: block; width: auto; }
+
+/* misc */
+.doc-kbd-row { display: flex; gap: var(--vc-space-1); }
+
+/* licence page: the LICENSE file as reflowed paragraphs */
+.doc-licence {
+  max-width: var(--vc-container-prose);
+  padding: var(--vc-space-6);
+  border: 1px solid var(--vc-border-subtle);
+  background: var(--vc-bg-subtle);
+  font-size: var(--vc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+.doc-licence > :last-child { margin-bottom: 0; }
+.doc-licence__heading { margin-top: var(--vc-space-6); font-weight: var(--vc-weight-semibold); color: var(--vc-text); }
+.doc-licence ul { padding-inline-start: var(--vc-space-5); }
+
+/* Presenting step by step: the Your turn demo shows its pulse again on request (data-doc-play). */
+.doc-turn { display: grid; gap: var(--vc-space-4); }
+.doc-turn__actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-3); margin: 0; }
+.doc-turn[data-playing] .vc-attention { animation-name: doc-attention-again; }
+@keyframes doc-attention-again {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--vc-accent) 60%, transparent); }
+  70% { box-shadow: 0 0 0 12px color-mix(in oklab, var(--vc-accent) 0%, transparent); }
+  100% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--vc-accent) 28%, transparent); }
+}
+
+/* ---------------------------------------------------------------- diagrams */
+/* A diagram drawn with diagram-design's Vici profile (integrations/diagram-design/vici.md), its SVG inline so the
+   page's fonts and theme apply. It keeps the width it is drawn at, so its text keeps the 13 px floor, and scrolls
+   inside its frame on a narrow screen. */
+.doc-diagram { margin: var(--vc-space-6) 0 var(--vc-space-8); }
+.doc-diagram__scroll { overflow-x: auto; border: 1px solid var(--vc-border-strong); }
+.doc-diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.doc-diagram svg text { font-family: var(--vc-font-text); }
+.doc-diagram svg .doc-diagram__name { font-weight: var(--vc-weight-semibold); }
+.doc-diagram svg .doc-diagram__code { font-family: var(--vc-font-mono); }
+.doc-diagram figcaption { margin-top: var(--vc-space-2); color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+
+/* A command that wraps keeps its continuation indented, so it never reads as a new command (Getting started). */
+.doc-line { display: block; padding-inline-start: 2ch; text-indent: -2ch; }
+/* The two-panels example on the guide page: a stage and a story side by side. */
+.doc-panels { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--vc-space-4); margin: var(--vc-space-4) 0; }
+.doc-panels > section { padding: var(--vc-space-3) var(--vc-space-4); border: 1px solid var(--vc-border-subtle); }
+.doc-panels p { margin: 0; }

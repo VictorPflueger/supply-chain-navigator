@@ -1,0 +1,83 @@
+{
+  "favicon-16.png": {
+    "source": "assets/logo/favicon.svg",
+    "sourceSha256": "513fdcafba173f04c8398f0246d8ad3b27612f16dc838ef78ab59dc516de3826",
+    "width": 16,
+    "height": 16
+  },
+  "favicon-32.png": {
+    "source": "assets/logo/favicon.svg",
+    "sourceSha256": "513fdcafba173f04c8398f0246d8ad3b27612f16dc838ef78ab59dc516de3826",
+    "width": 32,
+    "height": 32
+  },
+  "favicon-48.png": {
+    "source": "assets/logo/favicon.svg",
+    "sourceSha256": "513fdcafba173f04c8398f0246d8ad3b27612f16dc838ef78ab59dc516de3826",
+    "width": 48,
+    "height": 48
+  },
+  "apple-touch-icon.png": {
+    "source": "assets/logo/vertex/tile.svg",
+    "sourceSha256": "c06b4379dc1eed41eb37afe3723e8602c21b1d643f0671d1a57abdf2a3b7d0f7",
+    "width": 180,
+    "height": 180
+  },
+  "icon-192.png": {
+    "source": "assets/logo/vertex/tile.svg",
+    "sourceSha256": "c06b4379dc1eed41eb37afe3723e8602c21b1d643f0671d1a57abdf2a3b7d0f7",
+    "width": 192,
+    "height": 192
+  },
+  "icon-512.png": {
+    "source": "assets/logo/vertex/tile.svg",
+    "sourceSha256": "c06b4379dc1eed41eb37afe3723e8602c21b1d643f0671d1a57abdf2a3b7d0f7",
+    "width": 512,
+    "height": 512
+  },
+  "icon-maskable-512.png": {
+    "source": "assets/logo/vertex/tile.svg",
+    "sourceSha256": "c06b4379dc1eed41eb37afe3723e8602c21b1d643f0671d1a57abdf2a3b7d0f7",
+    "width": 512,
+    "height": 512
+  },
+  "vertex-512.png": {
+    "source": "assets/logo/vertex/color.svg",
+    "sourceSha256": "96ac2c9e29fb5cabf52dd288c858046b1f18d78c5d5ab27d68b0752b68d12b57",
+    "width": 512,
+    "height": 462
+  },
+  "monogram-tile-512.png": {
+    "source": "assets/logo/monogram/tile.svg",
+    "sourceSha256": "d232816334b5357626e36487f0e0a8623a45503278284a7a3c78226edaa39818",
+    "width": 512,
+    "height": 512
+  },
+  "lockup-1200.png": {
+    "source": "assets/logo/vertex/lockup.svg",
+    "sourceSha256": "9a80859202349ca6af8e5c6a0e8ea0e81b47d68f7b2bec50801bc2c7f2296557",
+    "width": 1200,
+    "height": 221
+  },
+  "lockup-dark-1200.png": {
+    "source": "assets/logo/vertex/lockup-dark.svg",
+    "sourceSha256": "efa717fb068a953d0e9c34a0706ca7000036a453264d149171db39ffee168cce",
+    "width": 1200,
+    "height": 221
+  },
+  "lockup-stacked-800.png": {
+    "source": "assets/logo/vertex/lockup-stacked.svg",
+    "sourceSha256": "fdc18a73b947a475470a82c85e1cd3f6770f350281779d15a062d4d4029be4b2",
+    "width": 800,
+    "height": 677
+  },
+  "favicon.ico": {
+    "source": "assets/logo/favicon.svg",
+    "sourceSha256": "513fdcafba173f04c8398f0246d8ad3b27612f16dc838ef78ab59dc516de3826",
+    "sizes": [
+      16,
+      32,
+      48
+    ]
+  }
+}

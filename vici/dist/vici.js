@@ -2,9 +2,10 @@
  * Vici — small behaviours for the Vici design system.
  * No dependencies. Load with <script src="dist/vici.js" defer></script>.
  * Everything works without it except: theme toggle, tabs, toasts, dialog triggers,
- * the mobile header menu (without it the links stay visible), the How it works guide, menu positioning (menus
- * open centred), slider fill, carousel dots, table sorting and copy buttons. Tooltips work
- * without it too; with it they move to the top layer, so no container can clip them.
+ * the mobile header menu (without it the links stay visible), the How it works guide (with scripting off its
+ * chapters stand in the page instead), menu positioning (menus open centred), slider fill, carousel dots, table
+ * sorting, copy buttons, setting a key figure (Vici.figure) and printing a report alone with its footer
+ * (Vici.report). Tooltips work without it too; with it they move to the top layer, so no container can clip them.
  */
 (function () {
   'use strict';
@@ -241,8 +242,16 @@
     // CSS turns the ratio into a fill that ends under the centre of the thumb
     input.style.setProperty('--vc-slider-value', String(ratio));
     if (input.id) {
-      $all('output[for~="' + input.id + '"]').forEach(function (out) { out.textContent = input.value; });
+      $all('output[for~="' + input.id + '"]').forEach(function (out) { out.textContent = sliderText(out, input.value); });
     }
+  }
+  // An output with data-vc-currency="EUR" shows the value as money in the language of the page around it.
+  function sliderText(out, raw) {
+    var currency = out.getAttribute('data-vc-currency');
+    if (!currency) return raw;
+    var holder = out.closest('[lang]');
+    var lang = (holder && holder.getAttribute('lang')) || 'en';
+    try { return new Intl.NumberFormat(lang, { style: 'currency', currency: currency }).format(Number(raw)); } catch (e) { return raw; }
   }
   function initSliders(scope) {
     $all('input.vc-slider', scope).forEach(updateSlider);
@@ -344,8 +353,6 @@
     var left = Math.min(Math.max(8, center - w / 2), window.innerWidth - w - 8);
     tip.style.left = left + 'px';
     tip.style.top = top + 'px';
-    tip.style.setProperty('--_arrow-x', (center - left) + 'px');
-    tip.toggleAttribute('data-below', below);
   }
   function initTooltips(scope) {
     if (!popoverSupport) return;
@@ -356,16 +363,20 @@
       tip.setAttribute('popover', 'manual');
       var hideTimer = 0;
       var showTimer = 0;
-      function show() {
+      // The pointer waits a moment, so passing over a row of buttons doesn't flash their labels; the
+      // keyboard shows the label at once.
+      function open() {
+        if (anchor.hasAttribute('data-dismissed') || !anchor.isConnected || tip.matches(':popover-open')) return;
+        tip.showPopover();
+        placeTooltip(tip, anchor);
+        openTips.push([tip, anchor]);
+      }
+      function show(delay) {
         window.clearTimeout(hideTimer);
         if (anchor.hasAttribute('data-dismissed') || tip.matches(':popover-open')) return;
         window.clearTimeout(showTimer);
-        showTimer = window.setTimeout(function () {
-          if (anchor.hasAttribute('data-dismissed') || !anchor.isConnected) return;
-          tip.showPopover();
-          placeTooltip(tip, anchor);
-          openTips.push([tip, anchor]);
-        }, 100);
+        if (delay) showTimer = window.setTimeout(open, delay);
+        else open();
       }
       function hide(delay) {
         window.clearTimeout(showTimer);
@@ -376,9 +387,9 @@
         }, delay);
       }
       tip.__vcHide = function () { hide(0); };
-      anchor.addEventListener('mouseenter', show);
+      anchor.addEventListener('mouseenter', function () { show(100); });
       anchor.addEventListener('mouseleave', function () { if (!anchor.contains(document.activeElement)) hide(150); });
-      anchor.addEventListener('focusin', show);
+      anchor.addEventListener('focusin', function () { show(0); });
       anchor.addEventListener('focusout', function (e) { if (!anchor.contains(e.relatedTarget) && !anchor.matches(':hover')) hide(0); });
       // Using the control answers the tooltip: it closes until the pointer or focus leaves. A tap
       // on a phone never shows it, and a menu that the button opens isn't covered by it.
@@ -395,8 +406,8 @@
   window.addEventListener('scroll', placeOpenTips, true);
 
   /* ------------------------------------------------------- scroll regions */
-  // Tables, charts and code that scroll must be reachable by keyboard (WCAG 2.1.1): while a
-  // wrapper actually overflows it becomes focusable. When it has a caption or chart title it is
+  // Tables, charts, code, a screen's exhibits and the band's steps that scroll must be reachable by keyboard (WCAG 2.1.1):
+  // while a wrapper actually overflows it becomes focusable. When it has a caption or chart title it is
   // also a named region (names are kept unique); otherwise it stays an unnamed, focusable box.
   var regionNames = {};
   function regionLabel(el) {
@@ -412,7 +423,8 @@
     if (scrolls && !el.hasAttribute('tabindex')) {
       el.setAttribute('tabindex', '0');
       el.__vcRegion = true;
-      if (el.tagName !== 'PRE' && !el.hasAttribute('role') && !el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
+      // A screen's body holds every exhibit, so the first caption inside it would misname it: it is only made focusable.
+      if (el.tagName !== 'PRE' && !el.classList.contains('vc-screen__body') && !el.hasAttribute('role') && !el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
         if (el.__vcLabel === undefined) el.__vcLabel = regionLabel(el);
         if (el.__vcLabel) {
           el.setAttribute('role', 'region');
@@ -427,13 +439,47 @@
     }
   }
   var regionObserver = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(function (entries) { entries.forEach(function (en) { syncScrollRegion(en.target); }); })
+    ? new ResizeObserver(function (entries) {
+      entries.forEach(function (en) {
+        syncScrollRegion(en.target);
+        if (en.target.__vcSteps) revealStep(en.target);
+      });
+    })
     : null;
+
+  // The run's steps on the band scroll sideways where they don't fit (a phone). The step on show is
+  // kept in view: at start-up, once the fonts are in, when the band changes size and when the run
+  // moves on to another step.
+  var BAND_STEPS = '.vc-band .vc-stepper, .vc-header .vc-stepper';
+  function revealStep(list) {
+    var step = list.querySelector('[aria-current="step"], .vc-step--current');
+    if (!step || list.scrollWidth <= list.clientWidth + 1) return;
+    var box = list.getBoundingClientRect();
+    var at = step.getBoundingClientRect();
+    if (at.left >= box.left - 1 && at.right <= box.right + 1) return;
+    list.scrollLeft += at.left + at.width / 2 - (box.left + box.width / 2);
+  }
+  var stepObserver = typeof MutationObserver === 'function'
+    ? new MutationObserver(function (records) {
+      records.forEach(function (rec) {
+        var list = rec.target.closest && rec.target.closest('.vc-stepper');
+        if (list && list.__vcSteps) revealStep(list);
+      });
+    })
+    : null;
+  function initBandSteps(list) {
+    list.__vcSteps = true;
+    revealStep(list);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { revealStep(list); });
+    if (stepObserver) stepObserver.observe(list, { subtree: true, attributes: true, attributeFilter: ['aria-current', 'class'] });
+  }
+
   function initScrollRegions(scope) {
-    $all('.vc-table-wrap, .vc-chart__plot, pre', scope).forEach(function (el) {
+    $all('.vc-table-wrap, .vc-chart__plot, pre, .vc-screen__body, ' + BAND_STEPS, scope).forEach(function (el) {
       if (el.__vcScroll) return;
       el.__vcScroll = true;
       syncScrollRegion(el);
+      if (el.matches(BAND_STEPS)) initBandSteps(el);
       if (regionObserver) regionObserver.observe(el);
     });
   }
@@ -450,10 +496,12 @@
       var dots = [];
       if (dotsWrap) {
         dotsWrap.innerHTML = '';
+        // Each dot's name, in the page's language: data-vc-carousel-dot="Folie {n} von {total}" on the carousel.
+        var dotName = car.getAttribute('data-vc-carousel-dot') || 'Show slide {n} of {total}';
         slides.forEach(function (slide, i) {
           var b = document.createElement('button');
           b.type = 'button';
-          b.setAttribute('aria-label', 'Show slide ' + (i + 1) + ' of ' + slides.length);
+          b.setAttribute('aria-label', dotName.replace('{n}', String(i + 1)).replace('{total}', String(slides.length)));
           b.addEventListener('click', function () { go(i); });
           dotsWrap.appendChild(b);
           dots.push(b);
@@ -596,7 +644,9 @@
   }
   /**
    * Vici.copy(text, button?) copies text and resolves to true or false. A given button gets
-   * data-vc-copied for two seconds and fires a `vc:copy` event ({ text, ok }) when done.
+   * data-vc-copied for 1.6 seconds and fires a `vc:copy` event ({ text, ok }) when done. A button with
+   * a name says how it went meanwhile, in the page's language from data-vc-copy-done and
+   * data-vc-copy-failed ("Copied" and "Copy failed" without them).
    */
   function copyText(text, button) {
     var value = text == null ? '' : String(text);
@@ -604,7 +654,7 @@
       if (button) {
         var original = button.getAttribute('data-vc-label') || button.getAttribute('aria-label') || '';
         button.setAttribute('data-vc-copied', ok ? 'true' : 'false');
-        if (original) button.setAttribute('aria-label', ok ? 'Copied' : 'Copy failed');
+        if (original) button.setAttribute('aria-label', ok ? (button.getAttribute('data-vc-copy-done') || 'Copied') : (button.getAttribute('data-vc-copy-failed') || 'Copy failed'));
         window.setTimeout(function () {
           button.removeAttribute('data-vc-copied');
           if (original) button.setAttribute('aria-label', original);
@@ -617,6 +667,335 @@
       return navigator.clipboard.writeText(value).then(function () { return done(true); }, function () { return done(legacyCopy(value)); });
     }
     return Promise.resolve(done(legacyCopy(value)));
+  }
+
+  // A drop zone (.vc-dropzone[data-vc-dropzone]): files dropped on it, or chosen through its file input,
+  // reach the page as one cancelable `vc:files` event on the zone ({ files }); the input is cleared, so
+  // the same file can come again. A page that checks files itself calls preventDefault() and lists them;
+  // otherwise Vici lists each file's name and size with a remove button (wording from
+  // data-vc-dropzone-remove, "Remove {name}" by default). While a zone is on the page, a file dropped
+  // beside it is caught rather than opened by the browser, which would leave the page and lose its work.
+  // The listeners sit on the document, so zones drawn later need no init.
+  var dragDepth = new WeakMap();
+  function hasFiles(e) {
+    var types = e.dataTransfer && e.dataTransfer.types;
+    return !!types && Array.prototype.indexOf.call(types, 'Files') >= 0;
+  }
+  function zoneOf(target) {
+    return target instanceof Element ? target.closest('[data-vc-dropzone]') : null;
+  }
+  // A file's size, its number written in the language of the zone or the page ("1,5 MB" in German).
+  function fileSize(bytes, zone) {
+    var host = zone.closest('[lang]');
+    var lang = (host && host.getAttribute('lang')) || undefined;
+    var number = function (n) {
+      try { return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n); } catch (e) { return String(n); }
+    };
+    if (bytes >= 1048576) return number(Math.round(bytes / 104857.6) / 10) + ' MB';
+    return number(Math.max(1, Math.round(bytes / 1024))) + ' KB';
+  }
+  function listFiles(zone, files) {
+    var list = zone.querySelector('.vc-dropzone__files');
+    if (!list) return;
+    var wording = zone.getAttribute('data-vc-dropzone-remove') || 'Remove {name}';
+    files.forEach(function (file) {
+      var li = document.createElement('li');
+      li.className = 'vc-dropzone__file';
+      var icon = document.createElement('span');
+      icon.className = 'vc-icon vc-icon--memo';
+      icon.setAttribute('aria-hidden', 'true');
+      var body = document.createElement('span');
+      body.className = 'vc-dropzone__body';
+      var name = document.createElement('span');
+      name.className = 'vc-dropzone__name';
+      name.textContent = file.name;
+      var meta = document.createElement('span');
+      meta.className = 'vc-dropzone__meta';
+      meta.textContent = fileSize(file.size, zone);
+      body.appendChild(name);
+      body.appendChild(meta);
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'vc-icon-button vc-icon-button--sm';
+      remove.setAttribute('aria-label', wording.replace('{name}', file.name));
+      var x = document.createElement('span');
+      x.className = 'vc-icon vc-icon--close';
+      x.setAttribute('aria-hidden', 'true');
+      remove.appendChild(x);
+      remove.addEventListener('click', function () {
+        var next = focusAfterRemoval(li) || zone.querySelector('.vc-dropzone__input');
+        li.remove();
+        if (next) next.focus();
+      });
+      li.appendChild(icon);
+      li.appendChild(body);
+      li.appendChild(remove);
+      list.appendChild(li);
+    });
+  }
+  function sendFiles(zone, fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length || zone.getAttribute('aria-disabled') === 'true') return;
+    var ev = new CustomEvent('vc:files', { bubbles: true, cancelable: true, detail: { files: files } });
+    if (zone.dispatchEvent(ev)) listFiles(zone, files);
+  }
+  document.addEventListener('dragenter', function (e) {
+    var zone = zoneOf(e.target);
+    if (!zone || !hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.set(zone, (dragDepth.get(zone) || 0) + 1);
+    zone.setAttribute('data-dragging', '');
+  });
+  document.addEventListener('dragleave', function (e) {
+    var zone = zoneOf(e.target);
+    if (!zone || !hasFiles(e)) return;
+    var depth = Math.max(0, (dragDepth.get(zone) || 0) - 1);
+    dragDepth.set(zone, depth);
+    if (!depth) zone.removeAttribute('data-dragging');
+  });
+  document.addEventListener('dragover', function (e) {
+    if (!hasFiles(e)) return;
+    var zone = zoneOf(e.target);
+    if (zone) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = zone.getAttribute('aria-disabled') === 'true' ? 'none' : 'copy';
+    } else if (document.querySelector('[data-vc-dropzone]')) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    }
+  });
+  document.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    var zone = zoneOf(e.target);
+    if (zone) {
+      e.preventDefault();
+      dragDepth.set(zone, 0);
+      zone.removeAttribute('data-dragging');
+      sendFiles(zone, e.dataTransfer && e.dataTransfer.files);
+    } else if (document.querySelector('[data-vc-dropzone]')) {
+      e.preventDefault();
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var input = e.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
+    var zone = zoneOf(input);
+    if (!zone) return;
+    sendFiles(zone, input.files);
+    input.value = '';
+  });
+
+  /* --------------------------------------------------------------- report */
+  // A report (.vc-report, components/report.html) prints alone. Vici.report.prepare(report) copies it into a
+  // container at the end of body marked data-vc-print, which the print styles show instead of the page, and
+  // gives the running footer the words in the report's own attributes: data-vc-footer-start (a line break
+  // starts a second line), data-vc-footer-end and data-vc-footer-of around the page numbers, and
+  // data-vc-notice above every page. It returns a function that takes the copy away again.
+  // Vici.report.print(report) does that around the browser's print dialog, and a button with
+  // data-vc-report-print="<report id>" calls it. Vici.report.html(report, { title }) returns the report as an
+  // HTML file of its own: its markup with absolute links and the title as its h1, its pictures as data, the
+  // page's style rules that reach it without web fonts, a policy that loads nothing, and no script.
+  var REPORT_FOOTER = [
+    ['data-vc-footer-start', '--vc-report-footer-start'],
+    ['data-vc-footer-end', '--vc-report-footer-end'],
+    ['data-vc-footer-of', '--vc-report-footer-of'],
+    ['data-vc-notice', '--vc-report-notice']
+  ];
+  function cssString(text) {
+    return '"' + String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\A ') + '"';
+  }
+  function reportOf(target) {
+    var el = typeof target === 'string' ? document.getElementById(target.replace(/^#/, '')) : target;
+    return el && el.classList && el.classList.contains('vc-report') ? el : null;
+  }
+  function footerOf(report) {
+    var out = [];
+    REPORT_FOOTER.forEach(function (pair) {
+      var text = report.getAttribute(pair[0]);
+      if (text) out.push([pair[1], cssString(text)]);
+    });
+    return out;
+  }
+  // The copy keeps its labels and links working: every id gets a suffix, and so does every reference to it.
+  function suffixIds(copy, suffix) {
+    var ids = {};
+    [copy].concat($all('[id]', copy)).forEach(function (el) {
+      if (!el.id) return;
+      ids[el.id] = true;
+      el.id += suffix;
+    });
+    ['for', 'headers', 'aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns'].forEach(function (name) {
+      $all('[' + name + ']', copy).forEach(function (el) {
+        el.setAttribute(name, el.getAttribute(name).split(/\s+/).map(function (id) { return ids[id] ? id + suffix : id; }).join(' '));
+      });
+    });
+    $all('a[href^="#"]', copy).forEach(function (a) {
+      var id = a.getAttribute('href').slice(1);
+      if (ids[id]) a.setAttribute('href', '#' + id + suffix);
+    });
+  }
+  // Chromium prints margin boxes from version 131 but lets CSS ask for them only from 148, through
+  // @supports at-rule(@bottom-left). For the versions between, the copy says so itself, so the page prints one
+  // footer, not two.
+  function marginBoxes() {
+    try { if (window.CSS && CSS.supports('at-rule(@bottom-left)')) return true; } catch (e) { /* older engines */ }
+    var m = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent || '');
+    return !!m && Number(m[1]) >= 131;
+  }
+  var printing = null;
+  function prepareReport(target) {
+    var report = reportOf(target);
+    if (!report) return function () {};
+    if (printing && printing.report === report && printing.box.isConnected) return printing.undo;
+    if (printing) printing.undo();
+    var box = document.createElement('div');
+    box.setAttribute('data-vc-print', '');
+    if (marginBoxes()) box.setAttribute('data-vc-margin-boxes', '');
+    var copy = report.cloneNode(true);
+    suffixIds(copy, '-print');
+    box.appendChild(copy);
+    document.body.appendChild(box);
+    var footer = footerOf(report);
+    footer.forEach(function (pair) { root.style.setProperty(pair[0], pair[1]); });
+    var state = { report: report, box: box };
+    state.undo = function () {
+      if (printing !== state) return;
+      printing = null;
+      box.remove();
+      footer.forEach(function (pair) { root.style.removeProperty(pair[0]); });
+    };
+    printing = state;
+    return state.undo;
+  }
+  function printReport(target) {
+    var undo = prepareReport(target);
+    function after() { window.removeEventListener('afterprint', after); undo(); }
+    window.addEventListener('afterprint', after);
+    window.print();
+  }
+
+  // Style rules for the file: a rule stays when one of its selectors, without pseudo-elements and the states a
+  // pointer or keyboard sets, matches something in the file's own document. Web fonts stay out: the page
+  // cannot read their files, so the file names them and falls back to the fonts on the reader's machine.
+  var PSEUDO_ELEMENT = /::[a-z-]+(?:\([^)]*\))?|:(?:before|after|first-line|first-letter)\b/gi;
+  var PSEUDO_STATE = /:(?:hover|focus-visible|focus-within|focus|active|visited|any-link|link|target-within|target|checked|disabled|enabled|indeterminate|invalid|valid|user-invalid|user-valid|placeholder-shown|-webkit-autofill|autofill|popover-open|modal|open|closed|fullscreen|playing|paused|defined|-moz-focusring)(?![\w-])/gi;
+  function splitSelectors(text) {
+    var out = [];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth--;
+      else if (c === ',' && !depth) { out.push(text.slice(start, i)); start = i + 1; }
+    }
+    out.push(text.slice(start));
+    return out;
+  }
+  function reaches(selectorText, doc) {
+    return splitSelectors(selectorText).some(function (sel) {
+      var bare = sel.replace(PSEUDO_ELEMENT, '').replace(PSEUDO_STATE, '').trim();
+      if (!bare) return true;
+      try { return !!doc.querySelector(bare); } catch (e) { return true; }
+    });
+  }
+  // Some engines leave a page rule's margin boxes out of its text, though they hold them as its child rules.
+  function pageRuleText(rule) {
+    var text = rule.cssText;
+    if (/@(top|bottom|left|right)-/.test(text) || !rule.cssRules || !rule.cssRules.length) return text;
+    return text.replace(/\}\s*$/, Array.prototype.map.call(rule.cssRules, function (r) { return r.cssText; }).join('\n') + '\n}');
+  }
+  function rulesFor(list, doc) {
+    var out = [];
+    Array.prototype.forEach.call(list, function (rule) {
+      var inner;
+      if (rule.type === CSSRule.FONT_FACE_RULE || rule.type === CSSRule.IMPORT_RULE) return;
+      if (rule.type === CSSRule.STYLE_RULE) {
+        if (reaches(rule.selectorText, doc)) out.push(rule.cssText);
+        return;
+      }
+      if (rule.type === CSSRule.MEDIA_RULE || rule.type === CSSRule.SUPPORTS_RULE || (window.CSSLayerBlockRule && rule instanceof window.CSSLayerBlockRule) || (window.CSSContainerRule && rule instanceof window.CSSContainerRule)) {
+        inner = rulesFor(rule.cssRules, doc);
+        if (!inner.length) return;
+        var head = rule.type === CSSRule.MEDIA_RULE ? '@media ' + rule.media.mediaText
+          : rule.type === CSSRule.SUPPORTS_RULE ? '@supports ' + rule.conditionText
+          : window.CSSContainerRule && rule instanceof window.CSSContainerRule ? '@container ' + rule.conditionText
+          : '@layer' + (rule.name ? ' ' + rule.name : '');
+        out.push(head + ' {\n' + inner.join('\n') + '\n}');
+        return;
+      }
+      out.push(rule.type === CSSRule.PAGE_RULE ? pageRuleText(rule) : rule.cssText);
+    });
+    return out;
+  }
+  function escHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function imageData(img, live) {
+    try {
+      if (!live || !live.complete || !live.naturalWidth) return null;
+      var r = live.getBoundingClientRect();
+      var scale = r.width ? Math.min(1, (2 * r.width) / live.naturalWidth) : Math.min(1, 192 / Math.max(live.naturalWidth, live.naturalHeight));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(live.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(live.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(live, 0, 0, canvas.width, canvas.height);
+      return /\.jpe?g(\?|#|$)/i.test(live.currentSrc || live.src) ? canvas.toDataURL('image/jpeg', 0.86) : canvas.toDataURL('image/png');
+    } catch (e) { return null; }
+  }
+  function reportHtml(target, options) {
+    var report = reportOf(target);
+    if (!report) return '';
+    options = options || {};
+    var lang = report.getAttribute('lang') || root.getAttribute('lang') || 'en';
+    var copy = report.cloneNode(true);
+    var live = $all('img', report);
+    $all('img', copy).forEach(function (img, i) {
+      var data = imageData(img, live[i]);
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
+      img.removeAttribute('loading');
+      if (data) { img.setAttribute('src', data); return; }
+      var alt = img.getAttribute('alt');
+      if (alt) img.replaceWith(document.createTextNode(alt));
+      else img.remove();
+    });
+    $all('picture > source, script, noscript, template', copy).forEach(function (el) { el.remove(); });
+    // In a file of its own the title is the h1, so every heading moves up as far as the title does.
+    var top = copy.querySelector('.vc-report__title');
+    var shift = top && /^H[1-6]$/.test(top.tagName) ? Number(top.tagName.charAt(1)) - 1 : 0;
+    if (shift > 0) $all('h1, h2, h3, h4, h5, h6', copy).forEach(function (el) {
+      var up = document.createElement('h' + Math.max(1, Number(el.tagName.charAt(1)) - shift));
+      Array.prototype.forEach.call(el.attributes, function (a) { up.setAttribute(a.name, a.value); });
+      while (el.firstChild) up.appendChild(el.firstChild);
+      el.replaceWith(up);
+    });
+    $all('a[href]', copy).forEach(function (a) {
+      if (a.getAttribute('href').charAt(0) !== '#') a.setAttribute('href', a.href);
+    });
+    var doc = document.implementation.createHTMLDocument('');
+    doc.documentElement.setAttribute('lang', lang);
+    doc.documentElement.setAttribute('data-theme', 'light');
+    doc.body.className = 'vc-report-file';
+    doc.body.appendChild(doc.importNode(copy, true));
+    var css = [];
+    Array.prototype.forEach.call(document.styleSheets, function (sheet) {
+      var rules;
+      if (sheet.disabled) return;
+      try { rules = sheet.cssRules; } catch (e) { return; }
+      var kept = rulesFor(rules, doc);
+      var media = sheet.media && sheet.media.mediaText;
+      if (kept.length) css.push(media && media !== 'all' ? '@media ' + media + ' {\n' + kept.join('\n') + '\n}' : kept.join('\n'));
+    });
+    // The footer's words stand on the root as prepare() sets them, in its style attribute.
+    var footer = footerOf(report).map(function (pair) { return pair[0] + ': ' + pair[1]; }).join('; ');
+    var title = options.title || (report.querySelector('.vc-report__title') || {}).textContent || document.title;
+    return '<!DOCTYPE html>\n<html lang="' + escHtml(lang) + '" data-theme="light"' + (footer ? ' style="' + escHtml(footer) + '"' : '') + '>\n<head>\n<meta charset="utf-8">\n'
+      + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+      + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">\n'
+      + '<title>' + escHtml(String(title).replace(/\s+/g, ' ').trim()) + '</title>\n'
+      + '<style>\n' + css.join('\n').replace(/<\/style/gi, '<\\/style') + '\n</style>\n</head>\n'
+      + doc.body.outerHTML + '\n</html>\n';
   }
 
   function init(scope) {
@@ -775,7 +1154,8 @@
     var g = guideParts(dlg);
     if (!g) return;
     g.opener = opener || document.activeElement;
-    if (!dlg.open) dlg.showModal();
+    // A new opening starts without the value an earlier close left, so Escape reports "" in vc:guideclose.
+    if (!dlg.open) { dlg.returnValue = ''; dlg.showModal(); }
     showChapter(dlg, chapterIndex(g, chapter), false);
     if (g.next) g.next.focus();
   }
@@ -858,6 +1238,12 @@
       return;
     }
 
+    var printBtn = t.closest('[data-vc-report-print]');
+    if (printBtn) {
+      if (reportOf(printBtn.getAttribute('data-vc-report-print') || '')) { e.preventDefault(); printReport(printBtn.getAttribute('data-vc-report-print')); }
+      return;
+    }
+
     var headerToggle = t.closest('.vc-header__toggle');
     if (headerToggle) {
       var header = headerToggle.closest('.vc-header');
@@ -867,8 +1253,9 @@
       return;
     }
 
+    // A chip or toggle button that is disabled, or aria-disabled, stays as it is, from the keyboard too.
     var pressable = t.closest('.vc-chip[aria-pressed], .vc-button--toggle[aria-pressed]');
-    if (pressable && !pressable.disabled) {
+    if (pressable && !pressable.disabled && pressable.getAttribute('aria-disabled') !== 'true') {
       pressable.setAttribute('aria-pressed', String(pressable.getAttribute('aria-pressed') !== 'true'));
     }
   });
@@ -901,12 +1288,72 @@
   document.addEventListener('mouseout', clearDismissed);
   document.addEventListener('focusout', clearDismissed);
 
+  /* ---------------------------------------------------------- key figures */
+  // Vici.figure(el, text, options) sets a key figure and puts the highlighter on it, as a decision that moved
+  // it should: base.css draws the mark left to right for --vc-highlight-duration, and under reduced motion it
+  // is simply there. el is a key figure (.vc-stat or [data-vc-kpi]), its value, any other element, or an id.
+  // text replaces the figure's number and keeps the units beside it (.vc-stat__unit after the number,
+  // .vc-stat__unit--before in front of it) and the old value a page strikes through in front (s.vc-stat__was);
+  // leave it out to mark the figure as it stands. With { mark: false } the figure is set without a mark, and loses
+  // one it had. el may also be a mark of its own, such as the figure in a claim: it takes the new words and draws
+  // again, keeping its id, instead of taking a second mark inside it.
+  // The figure that changed carries data-vc-changed while it is marked. Returns the mark, or the text node.
+  function figure(el, text, options) {
+    var target = typeof el === 'string' ? document.getElementById(el) : el;
+    if (!target || !target.closest) return null;
+    var host = target.closest('.vc-stat, [data-vc-kpi]') || target;
+    var value = target.matches('.vc-stat, [data-vc-kpi]') ? (target.querySelector('.vc-stat__value') || target) : target;
+    var marked = !(options && options.mark === false);
+    // A new mark each time, so the stroke draws again; the attribute goes once it has drawn, so moving the
+    // figure later never replays it. Under reduced motion there is nothing to draw.
+    var draw = function (m) {
+      if (reducedMotion()) return m;
+      m.setAttribute('data-vc-draw', '');
+      m.addEventListener('animationend', function () { m.removeAttribute('data-vc-draw'); }, { once: true });
+      return m;
+    };
+    if (value.nodeName === 'MARK') {
+      var words = text !== undefined && text !== null ? String(text) : value.textContent;
+      var next = marked ? value.cloneNode(false) : document.createTextNode(words);
+      if (marked) { next.removeAttribute('data-vc-draw'); next.textContent = words; draw(next); }
+      value.parentNode.replaceChild(next, value);
+      if (host !== value) { if (marked) host.setAttribute('data-vc-changed', ''); else host.removeAttribute('data-vc-changed'); }
+      return next;
+    }
+    var unit = null;
+    var lead = null;
+    var was = null;
+    var number = '';
+    for (var n = value.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 1 && n.classList.contains('vc-stat__unit--before')) lead = lead || n;
+      else if (n.nodeType === 1 && n.classList.contains('vc-stat__unit')) unit = unit || n;
+      else if (n.nodeType === 1 && n.classList.contains('vc-stat__was')) was = was || n;
+      else number += n.textContent;
+    }
+    if (text !== undefined && text !== null) number = String(text);
+    else number = number.trim();
+    Array.prototype.slice.call(value.childNodes).forEach(function (c) { if (c !== unit && c !== lead && c !== was) value.removeChild(c); });
+    var node;
+    if (marked) {
+      node = draw(document.createElement('mark'));
+      node.textContent = number;
+      host.setAttribute('data-vc-changed', '');
+    } else {
+      node = document.createTextNode(number);
+      host.removeAttribute('data-vc-changed');
+    }
+    value.insertBefore(node, lead ? lead.nextSibling : (unit || null));
+    return node;
+  }
+
   window.Vici = {
-    version: '1.0.0',
+    version: '2.0.0',
     init: init,
     toast: toast,
+    figure: figure,
     theme: { get: resolvedTheme, set: setTheme },
     copy: copyText,
+    report: { prepare: prepareReport, print: printReport, html: reportHtml },
     guide: { open: function (id, chapter) { openGuide(id, chapter); }, show: function (id, chapter) {
       var dlg = typeof id === 'string' ? document.getElementById(id) : id;
       var g = dlg && guideParts(dlg);

@@ -34,30 +34,48 @@ export function impacts(run) {
 /** The approved option's card, or null. */
 export const approved = (run) => (run.decision ? run.options?.options.find((o) => o.id === run.decision.id) || null : null);
 
-// ---- headings ---------------------------------------------------------------------------------------
+// ---- the claim ------------------------------------------------------------------------------------------
 
-export function heading(run, step) {
+/**
+ * The claim of a step: one sentence on what the screen shows, as [before, figure, after], the figure
+ * under the highlighter. Every figure in it is the engine's, from the run as it stands.
+ */
+export function claim(run, step) {
   const { last } = impacts(run);
   const opt = approved(run);
   const drafts = [...run.drafts.values()];
   const rec = run.options?.options.find((o) => o.recommended);
+  const atStake = run.stake ? eurCompact(run.stake.value_at_risk_eur) : null;
   switch (step) {
-    case "spot": return run.scenario.title;
-    case "check": return plain(all(run, "alert", "check")[0]?.title || all(run, "alert")[0]?.title || "Is the report true?");
-    case "calculate": return last ? (last.first_stop_day === null ? `No line stop: ${eurCompact(last.value_at_risk_eur)} at risk` : `${last.first_stop_plant_name} stops on day ${last.first_stop_day}: ${eurCompact(last.value_at_risk_eur)} at risk`) : "What would it cost?";
-    case "propose":
-      if (run.decision?.id === "baseline") return "You accepted the risk";
-      if (opt) return `You approved option ${opt.letter}`;
-      return rec ? `Option ${rec.letter} for ${eurCompact(rec.mitigation_cost_eur)} leaves ${eurCompact(rec.residual_var_eur)} at risk` : "Three options, and you decide";
-    case "prepare": {
-      if (!run.decision) return "The drafts follow your decision";
-      const open = drafts.filter((d) => d.status === "pending").length;
-      if (!drafts.length) return "The agent is drafting";
-      return open ? `${capital(plural(drafts.length, "draft"))} wait for your approval` : `${drafts.filter((d) => d.status === "approved").length} of ${plural(drafts.length, "draft")} approved, nothing sent`;
+    case "spot": return atStake ? ["An unconfirmed report puts ", atStake, " at risk"] : ["An unconfirmed report reaches ", "the agent", ""];
+    case "check": {
+      const alert = all(run, "alert", "check")[0] || all(run, "alert")[0];
+      if (!alert) return ["Is the report true? The agent looks for ", "a second source", ""];
+      if (alert.basis === "what_if") return [`${plain(alert.title)}: `, "not confirmed", ", so a what-if"];
+      return [`${plain(alert.title)}: confirmed by `, `${words(Math.max(2, (alert.sources || []).length))} sources`, ""];
     }
-    default: return "";
+    case "calculate":
+      if (!last) return ["What would it cost? The engine ", "calculates", " it"];
+      return last.first_stop_day === null
+        ? ["No line stops, and ", eurCompact(last.value_at_risk_eur), " is at risk over 30 days"]
+        : [`${last.first_stop_plant_name} stops on day ${last.first_stop_day}: `, eurCompact(last.value_at_risk_eur), " at risk over 30 days"];
+    case "propose":
+      if (run.decision?.id === "baseline") return ["You accepted the risk: ", last ? eurCompact(last.value_at_risk_eur) : "all of it", " stays at risk"];
+      if (opt) return [`You approved option ${opt.letter}: `, eurCompact(opt.residual_var_eur), " is left at risk"];
+      return rec ? [`Option ${rec.letter} for ${eurCompact(rec.mitigation_cost_eur)} leaves `, eurCompact(rec.residual_var_eur), " at risk"] : ["Three options, priced by the engine, and ", "you decide", ""];
+    case "prepare": {
+      if (!run.decision) return ["The drafts follow ", "your decision", ""];
+      const open = drafts.filter((d) => d.status === "pending").length;
+      if (!drafts.length) return ["The agent drafts the requests for ", "your approval", ""];
+      return open
+        ? ["", capital(plural(drafts.length, "draft")), `${drafts.length === 1 ? " waits" : " wait"} for your approval`]
+        : ["", `${drafts.filter((d) => d.status === "approved").length} of ${plural(drafts.length, "draft")}`, " approved, and nothing sent"];
+    }
+    default: return ["", "", ""];
   }
 }
+/** The claim as plain words. */
+export const heading = (run, step) => claim(run, step).join("");
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---- the story panel ------------------------------------------------------------------------------------
@@ -68,8 +86,15 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  */
 export function renderStory(run, step, handlers) {
   const at = STEPS.findIndex((s) => s.id === step);
-  $("story-title").textContent = heading(run, step);
+  renderClaim(run, step);
+  $("map-no").textContent = `Exhibit ${at + 1}.1`;
+  $("story-no").textContent = `Exhibit ${at + 1}.2`;
+  $("story-title").textContent = `Step ${at + 1}, ${STEPS[at].label}: ${STEPS[at].hint}`;
   $("story-lead").textContent = STEPS[at].lead;
+  $("relation").hidden = at !== 0;
+  $("story-source").textContent = run.mode === "live"
+    ? "Source: Claude, live on your key, with its web sources as it found them; every euro and day comes from Nordwerk's impact engine."
+    : "Source: the agent's words and web sources are a scripted replay, marked representative; every euro and day comes from Nordwerk's impact engine.";
   $("story-card").replaceChildren(...card(run, step, handlers));
   $("agent-note").textContent = run.mode === "live" ? "Claude, live on your key. You are interacting with an AI system" : "replayed, not live";
   // A running step writes on: a reader at the foot of the story keeps seeing the newest words.
@@ -79,6 +104,23 @@ export function renderStory(run, step, handlers) {
   if (follow) story.scrollTop = story.scrollHeight;
 }
 
+
+/** The claim: its figure under Vici's highlighter, drawn again only when the figure changes. */
+function renderClaim(run, step) {
+  const [pre, fig, post] = claim(run, step);
+  const h1 = $("claim");
+  const key = `${step}|${pre}|${fig}|${post}`;
+  if (h1.dataset.shown === key) return;
+  const sameStep = h1.dataset.step === step && h1.dataset.fig !== fig;
+  h1.dataset.shown = key;
+  h1.dataset.step = step;
+  h1.dataset.fig = fig;
+  const mark = document.createElement("mark");
+  mark.textContent = fig;
+  h1.replaceChildren(pre, mark, post);
+  // Within a step, a figure that moves (an approval, the drafts approved) draws the highlighter again.
+  if (sameStep && globalThis.Vici?.figure) globalThis.Vici.figure(mark);
+}
 
 function agentWords(run, step) {
   const out = [];
@@ -149,7 +191,7 @@ function card(run, step, hd) {
   }
 }
 
-const fig = (label, value, note, tone) => h("div", { class: "impact-fig", dataset: tone ? { tone } : {} }, h("p", { class: "impact-label" }, label), h("p", { class: "impact-value" }, value), h("p", { class: "impact-note" }, note));
+const fig = (label, value, note, tone) => h("div", { class: `vc-stat impact-fig${tone ? " is-point" : ""}` }, h("span", { class: "vc-stat__label" }, label), h("span", { class: "vc-stat__value" }, value), h("span", { class: "vc-stat__note" }, note));
 const shortLabel = (label) => String(label || "").replace(/^Initial assumption(?: from (?:the trigger|first reports))?:\s*/i, "").replace(/^.*?:\s*/, "");
 
 /** The hit plant's daily output over the next 30 days if nothing is done: where the line stops. */
@@ -186,18 +228,18 @@ function optionRow(run, o, hd) {
   else if (state === "rejected") actions = h("span", { class: "option-tag" }, "Rejected");
   else if (state === "passed") actions = h("span", { class: "option-tag" }, "Not chosen");
   else actions = h("div", { class: "option-actions" },
-    h("button", { type: "button", class: "vc-button vc-button--secondary", dataset: { option: o.id, action: "approve" }, on: { click: () => hd.decide(o.id, "approved") } }, icon("check"), isBase ? "Accept the risk" : "Approve"),
-    isBase ? null : h("button", { type: "button", class: "vc-button vc-button--ghost", dataset: { option: o.id, action: "reject" }, on: { click: () => hd.decide(o.id, "rejected") } }, "Reject"));
+    h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { option: o.id, action: "approve" }, on: { click: () => hd.decide(o.id, "approved") } }, icon("check"), isBase ? "Accept the risk" : "Approve"),
+    isBase ? null : h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { option: o.id, action: "reject" }, on: { click: () => hd.decide(o.id, "rejected") } }, "Reject"));
   return h("li", { class: "option", dataset: { option: o.id, recommended: String(!!o.recommended), state } },
     h("span", { class: "option-letter", "aria-hidden": "true" }, o.letter),
-    h("div", {}, h("p", { class: "option-title" }, isBase ? "Do nothing" : `Option ${o.letter}: ${o.title}`, o.recommended ? h("span", { class: "vc-tag vc-tag--feature vc-tag--sm rec-tag" }, icon("sparkle"), "Recommended") : null), figs),
+    h("div", {}, h("p", { class: "option-title" }, isBase ? "Do nothing" : `Option ${o.letter}: ${o.title}`), o.recommended ? figs.prepend(h("span", { class: "vc-tag vc-tag--feature vc-tag--sm rec-tag" }, icon("sparkle"), "Recommended")) || figs : figs),
     actions);
 }
 
 function draftRow(d, hd) {
   const status = d.status === "approved" ? h("span", { class: "draft-status" }, icon("check"), " Approved, not sent") : d.status === "rejected" ? h("span", { class: "draft-status" }, "Rejected") : h("span", { class: "draft-actions" },
-    h("button", { type: "button", class: "vc-button vc-button--secondary", dataset: { draft: d.action_id, action: "approve" }, on: { click: () => hd.decideDraft(d.action_id, "approved") } }, "Approve"),
-    h("button", { type: "button", class: "vc-button vc-button--ghost", dataset: { draft: d.action_id, action: "reject" }, on: { click: () => hd.decideDraft(d.action_id, "rejected") } }, "Reject"));
+    h("button", { type: "button", class: "vc-button vc-button--secondary vc-button--sm", dataset: { draft: d.action_id, action: "approve" }, on: { click: () => hd.decideDraft(d.action_id, "approved") } }, "Approve"),
+    h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { draft: d.action_id, action: "reject" }, on: { click: () => hd.decideDraft(d.action_id, "rejected") } }, "Reject"));
   return h("li", { class: "draft", dataset: { status: d.status } },
     h("div", { class: "draft-head" }, icon(d.kind === "booking" ? "truck" : d.kind === "replan" ? "factory" : "mail"),
       h("div", { class: "draft-what" }, h("p", { class: "draft-to" }, `${d.kind === "booking" ? "Mock booking" : d.kind === "replan" ? "Internal note" : "Email"} to ${d.recipient}`), h("p", { class: "draft-subject" }, d.subject)),

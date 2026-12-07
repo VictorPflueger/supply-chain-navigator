@@ -1,9 +1,10 @@
 // Starts Navigator: builds the scripted run of the scenario in the address (the Tangier fire by
-// default) and plays it. Step 1 runs by itself once the guide is closed; after that a bar right under
-// what just happened says what to do next and holds that one action: run the next step, approve an
-// option, approve the drafts. A running step plays out event by event, as the agent works, and the
-// guide holds it while it is open. A click on a step, a number key or ?step= shows a step at once. A
-// replay and a live run fill the same run record, so every step looks the same in both.
+// default). Closing the guide with Start runs step 1; after that the decision bar says what to do next
+// and holds that one action: run the next step, approve an option, approve the drafts. Nothing opens
+// the next step by itself, not even an approval: every step starts on a click or a key. A running step
+// writes on event by event, as the agent works, ends inside its own step and waits; the guide holds it
+// while it is open. A click on a step, a number key or ?step= shows a step at once. A replay and a live
+// run fill the same run record, so every step looks the same in both.
 
 import { getModel } from "./world.js";
 import { STEPS, DEMO_ID, scenarioList, findScenario, scriptedRun, decideScripted, stepForPhase, figures } from "./story.js";
@@ -42,8 +43,8 @@ function start() {
   let places = null;
   let step = ORDER[0];
   let clockStarted = false;
-  // The step being played, its timer, whether it is paused (by the presenter or by the guide), and a
-  // step about to start.
+  // The step being played, its timer, whether the guide holds it, and step 1 about to start once the
+  // guide is closed.
   const player = { step: null, timer: null, paused: false, held: false, queued: null, qtimer: null, heldQueue: null };
 
   const shell = createShell({
@@ -58,14 +59,15 @@ function start() {
     },
     onForward: forward,
     onSpace: space,
-    onStart: (mode) => (mode === "live" ? startLive() : load(run.scenario.slug, null)),
+    onStart: (mode, settings) => (mode === "live" ? startLive(settings) : load(run.scenario.slug, null)),
+    estimate: () => eurCents(run.estimateEur),
     onRestart: () => load(run.scenario.slug, null),
     onCase: (slug) => load(slug, null)
   });
 
-  // Detection → decision: from the report on screen to the person's approval, measured on this page. Once it
+  // Detection to decision: from the report on screen to the person's approval, measured on this page. Once it
   // stops, its note says so, as Vici asks (#19).
-  const clock = shell.createClock((text, running) => shell.setKpi("Detection → decision", {
+  const clock = shell.createClock((text, running) => shell.setKpi("Detection to decision", {
     value: text,
     note: running ? "running since the report" : run?.decision ? "stopped at your decision" : "starts with the report",
     tone: run?.decision ? "decided" : ""
@@ -78,12 +80,12 @@ function start() {
   }
   // The guide holds the replay: nothing plays out behind it, and it goes on when the guide closes.
   guide.addEventListener("vc:guidechange", () => {
-    if (player.step && !player.paused) { pause(); player.held = true; }
+    if (player.step && !player.paused) { hold(); player.held = true; }
     if (player.queued) { player.heldQueue = player.queued; unqueue(); draw(); }
   });
   guide.addEventListener("vc:guideclose", () => {
     startClock();
-    if (player.held) { player.held = false; resume(); }
+    if (player.held) { player.held = false; release(); }
     else if (player.heldQueue) queue(player.heldQueue, 400);
     else if (run.mode !== "live" && step === ORDER[0] && !shown(ORDER[0]) && !player.step) queue(ORDER[0], 400);
     player.heldQueue = null;
@@ -98,6 +100,8 @@ function start() {
     const scenario = findScenario(slug);
     run = Object.assign(scriptedRun(scenario.id, new Date()), { rejected: new Set(), drafts: new Map(), report: null, decision: null, log: [] });
     run.shown = Object.fromEntries(ORDER.map((id) => [id, 0]));
+    // What the case puts at stake, from the engine, so the claim and the key figures answer first.
+    run.stake = Object.values(run.events).flat().filter((e) => e.type === "kpi_update" && e.value_at_risk_eur !== undefined).pop() || null;
     // Frame the map once on every place the replay can reach, so it does not jump between steps.
     const branchMaps = Object.values(run.branches?.approved || {}).flat().filter((e) => e.map).map((e) => e.map);
     places = placesOf(model, [...Object.values(run.events).flat(), ...branchMaps]);
@@ -107,7 +111,7 @@ function start() {
     shell.setCases(scenarioList().map((s) => ({ slug: s.slug, title: s.title, short: s.short, hint: s.category })), scenario.slug);
     $("map-title").textContent = scenario.short;
     for (const el of document.querySelectorAll('.start-card [data-fig="estimate"]')) el.textContent = eurCents(run.estimateEur);
-    shell.setKpi("Session cost", { value: `≈ ${eurCents(run.estimateEur)}`, note: "estimated for a live run", tone: "" });
+    shell.setKpi("Session cost", { value: `≈ ${eurCents(run.estimateEur)}`, note: "for a live run; this replay: €0", tone: "" });
     clock.reset();
     clockStarted = false;
     if (at) { shell.go(at, "code"); return; }
@@ -127,7 +131,7 @@ function start() {
     unqueue();
     Object.assign(player, { step: null, timer: null, paused: false, held: false, heldQueue: null });
   }
-  /** A step that starts by itself in a moment: step 1 once the guide is closed, step 5 after your approval. */
+  /** Step 1 in a moment, once the guide is closed with Start: the one step the page opens without a further click. */
   function queue(id, ms) {
     unqueue();
     player.queued = id;
@@ -177,8 +181,9 @@ function start() {
     const story = $("story");
     if (story.scrollTop > 0) story.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
-  function pause() { if (player.step && !player.paused) { player.paused = true; clearTimeout(player.timer); draw(); } }
-  function resume() { if (player.step && player.paused) { player.paused = false; draw(); tick(); } }
+  // The guide holds a running step while it is open and lets it go on when it closes.
+  function hold() { if (player.step && !player.paused) { player.paused = true; clearTimeout(player.timer); draw(); } }
+  function release() { if (player.step && player.paused) { player.paused = false; draw(); tick(); } }
 
   /** The right arrow: show a step about to start or finish a running one, else run the next step, or
    * show it if it already ran. */
@@ -190,9 +195,9 @@ function start() {
     if (run.mode !== "live" && !shown(next) && !(next === "prepare" && !run.decision)) runStep(next);
     else shell.go(next, "key");
   }
-  /** Space: pause or continue a running step, or run the next one when the page waits for it. */
+  /** Space: show a running step in full, or run the next one when the page waits for it. */
   function space() {
-    if (player.step) return player.paused ? resume() : pause();
+    if (player.step) { finish(); draw(); toResult(); return; }
     const a = moveFor().actions.find((x) => x.id === "run");
     if (a) a.onClick();
   }
@@ -249,49 +254,47 @@ function start() {
       const wait = awaiting(vis);
       if (wait && wait !== step) {
         const n = ORDER.indexOf(wait) + 1;
-        return { tone: "decide", lead: "Claude waits for you.", text: `Your ${wait === "propose" ? "decision" : "approval"} is needed in step ${n}.`, actions: [{ id: "go", label: `Go to step ${n}`, icon: "chevron-right", attention: true, onClick: () => shell.go(wait, "click") }] };
+        return { tone: "decide", lead: "Claude waits for you", text: `Your ${wait === "propose" ? "decision" : "approval"} is needed in step ${n}.`, actions: [{ id: "go", label: `Go to step ${n}`, icon: "chevron-right", attention: true, onClick: () => shell.go(wait, "click") }] };
       }
       if (!wait && run.live.busy) {
         const now = STEPS[ORDER.indexOf(run.live.step)];
         const stop = { id: "stop", label: "Stop the live run", icon: "stop", kind: "danger", onClick: () => agent.abort("You stopped the live run.") };
-        return { tone: "working", lead: "Claude is working.", text: `Step ${ORDER.indexOf(now.id) + 1}, ${now.label}: ${now.doing}. You are interacting with an AI system.`, actions: now.id === step ? [stop] : [goTo(now, `Go to step ${ORDER.indexOf(now.id) + 1}`), stop] };
+        return { tone: "working", lead: "Claude is working", text: `Step ${ORDER.indexOf(now.id) + 1}, ${now.label}: ${now.doing}. You are interacting with an AI system.`, actions: now.id === step ? [stop] : [goTo(now, `Go to step ${ORDER.indexOf(now.id) + 1}`), stop] };
       }
     }
     if (player.queued) {
       const soon = STEPS[ORDER.indexOf(player.queued)];
-      return { tone: "working", lead: player.queued === ORDER[0] ? "Starting." : "Approved.", text: soon.next, actions: [] };
+      return { tone: "working", lead: "The agent starts", text: soon.next, actions: [] };
     }
     if (player.step) {
       const now = STEPS[ORDER.indexOf(player.step)];
-      return player.paused
-        ? { tone: "move", lead: "Paused.", text: `Step ${ORDER.indexOf(now.id) + 1}, ${now.label}: the agent waits for you.`, actions: [{ id: "resume", label: "Continue", icon: "play", attention: true, onClick: resume }] }
-        : { tone: "working", lead: "The agent is working.", text: `Step ${ORDER.indexOf(now.id) + 1}, ${now.label}: ${now.doing}.`, actions: [{ id: "pause", label: "Pause", icon: "pause", kind: "secondary", onClick: pause }] };
+      return { tone: "working", lead: "The agent is working", text: `Step ${ORDER.indexOf(now.id) + 1}, ${now.label}: ${now.doing}. It stops at the end of this step.`, actions: [{ id: "finish", label: "Show the whole step", kind: "secondary", onClick: () => { finish(); draw(); toResult(); } }] };
     }
     if (live && run.live.ended) return ended();
     // This step hasn't run yet: step 1 starts once the guide is closed.
     if (!live && !shown(step)) return guide.open
-      ? { tone: "working", lead: "Ready.", text: "The agent starts when you close the guide.", actions: [] }
-      : { tone: "move", lead: "Your move.", text: here.next, actions: [{ id: "run", label: `Run step ${at + 1}: ${here.label}`, icon: "play", attention: true, onClick: () => runStep(step) }] };
+      ? { tone: "working", lead: "Ready", text: "The agent starts when you close the guide with Start.", actions: [] }
+      : { tone: "move", lead: "Your move", text: here.next, actions: [{ id: "run", label: `Run step ${at + 1}: ${here.label}`, icon: "play", attention: true, onClick: () => runStep(step) }] };
     // Your decision on the options.
     if (step === "propose" && vis.options && !run.decision) {
       const rec = vis.options.options.find((o) => o.recommended);
       const open = rec && !run.rejected.has(rec.id);
       return {
-        tone: "decide", lead: "Your decision.",
-        text: open ? `The agent recommends option ${rec.letter}: ${eurCompact(rec.mitigation_cost_eur)} cuts the risk to ${eurCompact(rec.residual_var_eur)}. Approve it, or choose another option above.` : "Approve one of the other options above, or accept the risk.",
+        tone: "decide", lead: "Your decision",
+        text: open ? `The agent recommends option ${rec.letter}: ${eurCompact(rec.mitigation_cost_eur)} cuts the risk to ${eurCompact(rec.residual_var_eur)}. Every option is above.` : "Approve one of the other options above, or accept the risk.",
         actions: open ? [{ id: "approve-rec", label: `Approve option ${rec.letter}`, icon: "check", attention: true, onClick: () => decide(rec.id, "approved") }] : []
       };
     }
     if (step === "prepare") {
-      if (!run.decision) return { tone: "decide", lead: "Your decision first.", text: "The agent drafts only for an option you approve.", actions: [{ id: "go", label: "Back to Propose", icon: "chevron-left", kind: "secondary", onClick: () => shell.go("propose", "click") }] };
+      if (!run.decision) return { tone: "decide", lead: "Your decision first", text: "The agent drafts only for an option you approve.", actions: [{ id: "go", label: "Back to Propose", icon: "chevron-left", kind: "secondary", onClick: () => shell.go("propose", "click") }] };
       const drafts = [...vis.drafts.values()];
       const open = drafts.filter((d) => d.status === "pending");
-      if (open.length) return { tone: "decide", lead: "Your approval.", text: `${cap(words(open.length))} draft${open.length === 1 ? " waits" : "s wait"} for you. Approving sends nothing.`, actions: [{ id: "approve-all", label: open.length === drafts.length ? "Approve all" : `Approve the other ${words(open.length)}`, icon: "check", attention: true, onClick: approveAll }] };
+      if (open.length) return { tone: "decide", lead: "Your approval", text: `${cap(words(open.length))} draft${open.length === 1 ? " waits" : "s wait"} for you. Approving sends nothing.`, actions: [{ id: "approve-all", label: open.length === drafts.length ? "Approve all" : `Approve the other ${words(open.length)}`, icon: "check", attention: true, onClick: approveAll }] };
       if (drafts.length) return done();
     }
     if (next) {
       const runnable = !live && !shown(next.id);
-      return { tone: "move", lead: "Your move.", text: next.next, actions: [runnable
+      return { tone: "move", lead: "Your move", text: next.next, actions: [runnable
         ? { id: "run", label: `Run step ${at + 2}: ${next.label}`, icon: "play", attention: true, onClick: () => runStep(next.id) }
         : { ...goTo(next, `Step ${at + 2}: ${next.label}`), kind: "primary", attention: !live }] };
     }
@@ -305,7 +308,7 @@ function start() {
   function done() {
     const elapsed = run.decision ? mss(clock.elapsedMs()) : null;
     return {
-      tone: "done", lead: "Done.",
+      tone: "done", lead: "Done",
       text: `${elapsed ? `From the report to your decision in ${elapsed}. ` : ""}Nothing was sent. Start over, or try another scenario.`,
       actions: [{ id: "again", label: "Start over", icon: "refresh", kind: "secondary", onClick: () => load(run.scenario.slug, null) }, { id: "cases", label: "Another scenario", icon: "chevron-down", kind: "ghost", onClick: () => shell.openCases() }]
     };
@@ -337,10 +340,10 @@ function start() {
       for (const e of run.events.prepare) if (e.type === "action_draft" && !run.drafts.has(e.action_id)) run.drafts.set(e.action_id, { ...e });
       run.report = run.events.prepare.find((e) => e.type === "report")?.markdown || null;
     }
-    shell.announce(decision === "rejected" ? `You rejected option ${opt?.letter}.` : optionId === "baseline" ? "You accepted the risk." : `You approved option ${opt?.letter}. The agent drafts the requests.`);
+    shell.announce(decision === "rejected" ? `You rejected option ${opt?.letter}.` : optionId === "baseline" ? "You accepted the risk." : `You approved option ${opt?.letter}. Run step 5 to see the drafts.`);
+    // The approval stops the clock and moves the key figures; the page stays on this step, and the bar
+    // offers step 5, which opens on your click.
     draw();
-    // After your approval the agent goes on by itself: it drafts the actions in step 5.
-    if (decision === "approved" && run.mode !== "live") { queue("prepare", 1100); draw(); }
   }
   function decideDraft(id, decision, quiet = false) {
     const d = run.drafts.get(id);
@@ -367,7 +370,7 @@ function start() {
     requestAnimationFrame(() => { queued = false; draw(); });
   };
 
-  function startLive() {
+  function startLive({ effort = "medium", capEur = 1 } = {}) {
     if (agent.isActive()) return;
     stopPlayer();
     const scenario = run.scenario;
@@ -381,7 +384,7 @@ function start() {
     clock.start();
     shell.go(ORDER[0], "code");
     shell.announce("The live run started. You are interacting with an AI system.");
-    agent.run({ scenario });
+    agent.run({ scenario, effort, capEur });
   }
 
   function onLive(type, p) {

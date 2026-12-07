@@ -23,7 +23,8 @@ const el = (name, attrs = {}, parent = null) => {
   if (parent) parent.appendChild(n);
   return n;
 };
-const hexPoints = (cx, cy, r) => Array.from({ length: 6 }, (_, k) => `${(cx + r * Math.cos(k * 60 * RAD)).toFixed(3)},${(cy + r * Math.sin(k * 60 * RAD)).toFixed(3)}`).join(" ");
+/** A site's mark: a square, as Vici 2.0 draws every shape, r from its centre to each side. */
+const squarePoints = (cx, cy, r) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => `${(cx + a * r * 0.86).toFixed(3)},${(cy + b * r * 0.86).toFixed(3)}`).join(" ");
 
 /** The places a story touches, from every map and alert event it can emit: { ids, routes }. */
 export function placesOf(model, events) {
@@ -80,7 +81,7 @@ export function createMap(svg, model) {
       const g = el("g", { class: `map-site map-site--${state}${plant ? " map-site--plant" : ""}` }, sitesLayer);
       const label = STATE_WORD[state] ? `${nameOf(id)}, ${STATE_WORD[state]}` : nameOf(id);
       el("title", {}, g).textContent = label;
-      el("polygon", { points: hexPoints(x, y, r), "stroke-width": (PX.edge * u).toFixed(4) }, g);
+      el("polygon", { points: squarePoints(x, y, r), "stroke-width": (PX.edge * u).toFixed(4) }, g);
       mark(g, state, x, y, r * 0.5, u);
       const fs = (plant ? PX.plantText : PX.siteText) * u;
       const text = el("text", { x: (x + r * 1.3).toFixed(3), y: (y + fs * 0.35).toFixed(3), "font-size": fs.toFixed(4), "stroke-width": (PX.halo * u).toFixed(4) }, g);
@@ -100,7 +101,7 @@ export function createMap(svg, model) {
     const box = svg.getBoundingClientRect();
     const inv = svg.getScreenCTM()?.inverse();
     const [a, b] = inv ? [new DOMPoint(box.left, box.top).matrixTransform(inv), new DOMPoint(box.right, box.bottom).matrixTransform(inv)] : [null, null];
-    const taken = labels.map(({ x, y, r }) => [x - r, y - r * 0.87, x + r, y + r * 0.87]);
+    const taken = labels.map(({ x, y, r }) => [x - r * 0.86, y - r * 0.86, x + r * 0.86, y + r * 0.86]);
     const clash = (bx, own) => taken.reduce((sum, t, i) => sum + (i === own ? 0 : Math.max(0, Math.min(bx[2], t[2]) - Math.max(bx[0], t[0])) * Math.max(0, Math.min(bx[3], t[3]) - Math.max(bx[1], t[1]))), 0);
     for (const l of [...labels].sort((p, q) => p.rank - q.rank)) {
       const { text, x, y, r, fs } = l;
